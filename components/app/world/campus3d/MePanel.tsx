@@ -61,10 +61,10 @@ export default function MePanel({ slug, open, onClose, me, participant, color }:
                                 <p className="text-sm font-bold text-foreground">Stage {s.stage} stars</p>
                                 <p className="inline-flex items-center gap-1 text-lg font-extrabold tabular-nums text-foreground"><Star className="h-4 w-4 fill-amber-400 text-amber-400" />{s.stars}<span className="text-sm font-semibold text-muted-foreground">/{s.maxStars}</span></p>
                             </div>
-                            <AnimatedBar pct={s.maxStars ? (s.stars / s.maxStars) * 100 : 0} color={s.stars >= s.starsToPass ? '#16A34A' : '#F59E0B'} className="mt-2 h-2" />
+                            <AnimatedBar pct={s.weighted} color={s.weighted >= s.passMark ? '#16A34A' : '#F59E0B'} className="mt-2 h-2" />
                             <ul className="mt-3 space-y-1 text-xs text-muted-foreground">
-                                <li className={s.stars >= s.starsToPass ? 'font-semibold text-emerald-700 dark:text-emerald-300' : ''}>{s.stars >= s.starsToPass ? '✓' : '○'} {s.starsToPass} stars to pass ({s.passMark}%)</li>
-                                <li className={s.finalePassed ? 'font-semibold text-emerald-700 dark:text-emerald-300' : ''}>{s.finalePassed ? '✓' : '○'} Pass the Week {me.finaleWeek} finale (judged)</li>
+                                <li className={s.weighted >= s.passMark ? 'font-semibold text-emerald-700 dark:text-emerald-300' : ''}>{s.weighted >= s.passMark ? '✓' : '○'} Stage score {s.weighted}/100 (pass mark {s.passMark})</li>
+                                <li className={s.mandatoryDone >= s.mandatoryTotal ? 'font-semibold text-emerald-700 dark:text-emerald-300' : ''}>{s.mandatoryDone >= s.mandatoryTotal ? '✓' : '○'} Every Sunday Show passed ({s.mandatoryDone}/{s.mandatoryTotal}), including the Week {me.finaleWeek} finale</li>
                             </ul>
                             <p className="mt-2 text-[11px] text-muted-foreground">Pass both and your Stage {s.stage} certificate unlocks.</p>
                         </section>
@@ -83,6 +83,7 @@ export default function MePanel({ slug, open, onClose, me, participant, color }:
                             <li className="flex gap-2"><Swords className="h-4 w-4 shrink-0 text-amber-600" /><span><b className="text-foreground">Show</b> on Sunday: your showcase in the Arena, scored by judges.</span></li>
                             <li className="flex gap-2"><Sparkles className="h-4 w-4 shrink-0 text-amber-500" /><span>Every day a <b className="text-foreground">drop</b> lands somewhere on the Campus. Walk to it for bonus {XP_LABEL} and to keep your streak.</span></li>
                             <li className="flex gap-2"><CalendarDays className="h-4 w-4 shrink-0" /><span>Missed one? It stays open until the stage ends.</span></li>
+                            <li className="flex gap-2"><Star className="h-4 w-4 shrink-0 fill-amber-400 text-amber-400" /><span>Stars show how well you did. To pass a stage you need a <b className="text-foreground">stage score of 60</b> and <b className="text-foreground">every Sunday Show passed</b>.</span></li>
                         </ul>
                     </section>
 

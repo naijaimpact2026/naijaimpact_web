@@ -2,7 +2,7 @@ import { isFormKind } from './grading'
 import {
     MAX_QUEST_FIELDS, QUEST_DAY, QUEST_SLOT_LABEL, SLOT_KINDS, STAGE_WEEKS, slotOfDay,
     type FieldDef, type FieldType, type FormConfig, type MissionConfig, type MissionKind, type Pathway, type QuizConfig,
-    type ReviewMode, type ScenarioConfig, type ScoreBucket, type SortConfig,
+    type MissionLesson, type ReviewMode, type ScenarioConfig, type ScoreBucket, type SortConfig,
 } from './types'
 
 /*
@@ -19,7 +19,9 @@ import {
  */
 
 export const MISSION_KINDS: MissionKind[] = ['quiz', 'sort', 'scenario', 'board', 'canvas', 'evidence', 'video', 'reflection', 'team', 'live_event', 'boss']
-export const SCORE_BUCKETS: ScoreBucket[] = ['evidence', 'quality', 'reflection', 'teamwork', 'showcase']
+/** Blueprint criteria a quest can count towards (older 'quality' / 'reflection' rows still load). */
+export const SCORE_BUCKETS: ScoreBucket[] = ['skills', 'applied', 'evidence', 'teamwork', 'showcase']
+const ALL_BUCKETS: ScoreBucket[] = [...SCORE_BUCKETS, 'quality', 'reflection']
 export const REVIEW_MODES: ReviewMode[] = ['auto', 'ai', 'human']
 export const PATHWAYS: Pathway[] = ['career', 'enterprise']
 const FIELD_TYPES: FieldType[] = ['text', 'textarea', 'number', 'select', 'checkbox', 'file', 'link', 'video']
@@ -52,6 +54,10 @@ export interface AdminMission
     estMinutes: number
     maxAttempts: number
     badge: { key: string; label: string } | null
+    /** Must pass for the stage to pass (weekly Show, finales). */
+    mandatory: boolean
+    /** Micro-lesson shown before the activity. */
+    lesson: MissionLesson | null
     isActive: boolean
     /** Attempts by students (missions with attempts can only be switched off). */
     attempts: number
@@ -76,6 +82,8 @@ export interface MissionInput
     rubricKey?: string | null
     estMinutes: number
     badge?: { key: string; label: string } | null
+    mandatory?: boolean
+    lesson?: MissionLesson | null
     isActive?: boolean
 }
 
@@ -231,7 +239,7 @@ export function checkMission(m: MissionInput, opts: { weeks: number; rubrics: Se
     if (!isStr(m.title, 140)) return 'Add a title (up to 140 characters).'
     if (m.story != null && (typeof m.story !== 'string' || m.story.length > 4000)) return 'The story is too long (4,000 characters max).'
     if (!MISSION_KINDS.includes(m.kind)) return 'Choose a mission kind.'
-    if (!SCORE_BUCKETS.includes(m.bucket)) return 'Choose a score bucket.'
+    if (!ALL_BUCKETS.includes(m.bucket)) return 'Choose what the quest counts towards (skills, applied work, evidence, teamwork or showcase).'
     if (!REVIEW_MODES.includes(m.reviewMode)) return 'Choose how it is reviewed (auto, AI or human).'
     if (!isInt(m.xp, 1, 10000)) return 'XP must be 1–10,000.'
     if (!isInt(m.tokens, 0, 1000)) return 'HubTokens must be 0–1,000.'
@@ -253,6 +261,20 @@ export function checkMission(m: MissionInput, opts: { weeks: number; rubrics: Se
         if (!m.badge) return `Week ${m.week}’s finale should award a stage badge.`
     } else if (m.kind === 'boss' && m.rubricKey === FINALE_RUBRIC) return `The “${FINALE_RUBRIC}” rubric is only for stage finales (weeks ${[1, 2, 3, 4].map((s) => s * STAGE_WEEKS).join(', ')}).`
 
+    if (m.lesson)
+    {
+        const l = m.lesson
+        if (!isStr(l.title, 120)) return 'The lesson needs a title (up to 120 characters).'
+        if (!isInt(l.minutes, 1, 30)) return 'Lessons are 1–30 minutes.'
+        if (typeof l.body !== 'string' || l.body.trim().length < 40 || l.body.length > 6000) return 'Write the lesson (40–6,000 characters).'
+        if (l.videoUrl && !/^https:\/\//.test(l.videoUrl)) return 'The lesson video must be an https link.'
+    }
+    if (slot === 'show' && isFormKind(m.kind))
+    {
+        const fields = (m.config as FormConfig)?.fields ?? []
+        if (!fields.some((f) => f.id === 'reflection')) return 'Every Show ends with a one-line reflection: add a field with id “reflection”.'
+    }
+
     const key = m.answerKey && typeof m.answerKey === 'object' ? m.answerKey : null
     if (m.kind === 'quiz') return checkQuiz(m.config as QuizConfig, key)
     if (m.kind === 'sort') return checkSort(m.config as SortConfig, key)
@@ -260,8 +282,10 @@ export function checkMission(m: MissionInput, opts: { weeks: number; rubrics: Se
     if (isFormKind(m.kind))
     {
         const form = m.config as FormConfig
-        if (Array.isArray(form?.fields) && form.fields.length > MAX_QUEST_FIELDS)
-            return `Keep it light: ${QUEST_SLOT_LABEL[slot]} quests have at most ${MAX_QUEST_FIELDS} fields (this has ${form.fields.length}).`
+        // A Show may add its one-line reflection on top of the usual limit.
+        const max = MAX_QUEST_FIELDS + (slot === 'show' && form?.fields?.some((f) => f.id === 'reflection') ? 1 : 0)
+        if (Array.isArray(form?.fields) && form.fields.length > max)
+            return `Keep it light: ${QUEST_SLOT_LABEL[slot]} quests have at most ${max} fields (this has ${form.fields.length}).`
         return checkForm(form)
     }
     return null

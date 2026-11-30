@@ -29,7 +29,11 @@ Each pathway gets **3 quests a week**. `MissionView.slot` says which:
 | `do` | Wednesday | the player's HQ (Career District / Enterprise Hub) | one upload or link + one short line | AI, in minutes |
 | `show` | Sunday | Competition Arena | showcase (boss); weeks 4/8/12/16 = stage finale | judges |
 
-Every quest earns **0–3 stars** (`MissionView.stars`: 85+ = 3, 70+ = 2, 50+ = 1). A stage passes with **60% of its stars + the finale passed** (`StageScore.stars / maxStars / starsToPass`). `buckets` are deprecated.
+Every quest earns **0–3 stars** (`MissionView.stars`: 85+ = 3, 70+ = 2, 50+ = 1). Show students the stars.
+
+The **official stage score** follows the PM blueprint: each quest counts towards one criterion (`MissionView.criterion`: Play = skills, Do = evidence, Show = applied work, Week 16 = showcase; teamwork comes later from squad peer reviews). Weights: Career 25/30/20/10/15, Enterprise 20/30/25/10/15. A stage passes with **`StageScore.weighted` ≥ 60 and every mandatory quest passed** (`mandatoryDone / mandatoryTotal`; every Sunday Show is mandatory). `buckets` are deprecated; use `criteria`.
+
+Play quests carry a **micro-lesson** (`MissionView.lesson`: title, minutes, body, optional videoUrl). Show it as a "Learn first" card above the activity. Every Show ends with a one-line `reflection` field.
 
 Every day there is also a **campus drop**: a one-tap card standing on a tile of the 3D Campus. `GET /competitions/:slug/drops/today`, walk the avatar to `drop.tile`, show the card, then `POST` the answer. +10 XP right, +5 for trying, once a day. Drops and quest submissions keep the **streak** (`progress.streak`).
 

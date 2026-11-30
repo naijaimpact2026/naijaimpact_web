@@ -1,4 +1,4 @@
-import type { FieldDef, FormConfig, MissionKind, Pathway, QuizConfig, ReviewMode, ScenarioConfig, ScoreBucket, SortConfig } from '../types'
+import type { FieldDef, FormConfig, MissionKind, MissionLesson, Pathway, QuizConfig, ReviewMode, ScenarioConfig, ScoreBucket, SortConfig } from '../types'
 
 /** One mission as authored. `answerKey` is stored server-only (competition_mission_keys). */
 export interface SeedMission
@@ -20,6 +20,10 @@ export interface SeedMission
     estMinutes: number
     /** Awarded when this mission passes (weekly boss / stage showcase). */
     badge?: { key: string; label: string }
+    /** Must pass for the stage to pass (defaults to true for the Sunday Show). */
+    mandatory?: boolean
+    /** Micro-lesson shown before the activity. */
+    lesson?: MissionLesson
 }
 
 // ─── Small authoring helpers ─────────────────────────────────────────────────

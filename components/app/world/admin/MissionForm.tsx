@@ -8,7 +8,7 @@ import { saveMissionAction } from '@/lib/actions/world'
 import { FINALE_RUBRIC, MISSION_KINDS, REVIEW_MODES, SCORE_BUCKETS, checkMission, isFinaleWeek, type AdminMission, type MissionInput } from '@/lib/world/content-rules'
 import { isFormKind } from '@/lib/world/grading'
 import { stageOfWeek } from '@/lib/world/schedule'
-import { MAX_ATTEMPTS, QUEST_DAY, QUEST_SLOTS, QUEST_SLOT_LABEL, SLOT_KINDS, slotOfDay, type FormConfig, type MissionKind, type MissionView, type PathwayView, type QuizConfig, type RubricView, type ScenarioConfig, type SortConfig } from '@/lib/world/types'
+import { MAX_ATTEMPTS, criterionOf, QUEST_DAY, QUEST_SLOTS, QUEST_SLOT_LABEL, SLOT_KINDS, slotOfDay, type FormConfig, type MissionKind, type MissionView, type PathwayView, type QuizConfig, type RubricView, type ScenarioConfig, type SortConfig } from '@/lib/world/types'
 import { DAY_LONG, KIND_META, REVIEW_META } from '@/lib/world/ui'
 import { HOSTS, districtOf } from '@/lib/world/districts'
 import MissionPlayer from '../mission/MissionPlayer'
@@ -17,14 +17,18 @@ import { FormEditor, QuizEditor, ScenarioEditor, SortEditor, defaultConfig, inpu
 /** Editor draft: MissionInput plus the editor-only "save as" state. */
 export type Draft = MissionInput & { key?: string }
 
-const BUCKET_LABEL: Record<string, string> = { evidence: 'Evidence (40%)', quality: 'Quality (25%)', reflection: 'Reflection (15%)', teamwork: 'Teamwork (10%)', showcase: 'Showcase (10%)' }
+const BUCKET_LABEL: Record<string, string> = {
+    skills: 'Verified skills & learning (Career 25% · Enterprise 20%)', applied: 'Applied work (30%)',
+    evidence: 'Real-world evidence (Career 20% · Enterprise 25%)', teamwork: 'Teamwork & ethics (10%)', showcase: 'Final showcase (15%)',
+    quality: 'Skills (older name)', reflection: 'Applied work (older name)',
+}
 
 export function draftFrom(m: AdminMission): Draft
 {
     return {
         key: m.key, pathway: m.pathway, week: m.week, day: m.day, title: m.title, story: m.story, kind: m.kind, config: m.config,
         answerKey: m.answerKey, xp: m.xp, tokens: m.tokens, bucket: m.bucket, reviewMode: m.reviewMode, rubricKey: m.rubricKey,
-        estMinutes: m.estMinutes, badge: m.badge, isActive: m.isActive,
+        estMinutes: m.estMinutes, badge: m.badge, isActive: m.isActive, mandatory: m.mandatory, lesson: m.lesson,
     }
 }
 
@@ -40,7 +44,8 @@ export function newDraft(pathway: MissionInput['pathway'], week: number, dayIn: 
     return {
         pathway, week, day, title: '', story: '', kind, config, answerKey,
         xp: boss ? (finale ? 1500 : 750) : slot === 'do' ? 200 : 100, tokens: boss ? (finale ? 60 : 30) : slot === 'do' ? 20 : 10,
-        bucket: boss ? 'showcase' : slot === 'do' ? 'evidence' : 'quality', reviewMode: boss ? 'human' : slot === 'do' ? 'ai' : 'auto',
+        bucket: boss ? (week === 16 ? 'showcase' : 'applied') : slot === 'do' ? 'evidence' : 'skills', reviewMode: boss ? 'human' : slot === 'do' ? 'ai' : 'auto',
+        mandatory: boss, lesson: slot === 'play' ? { title: '', minutes: 10, body: '' } : null,
         rubricKey: boss ? (finale ? FINALE_RUBRIC : 'boss') : slot === 'do' ? 'evidence' : null, estMinutes: boss ? 25 : slot === 'do' ? 30 : 8,
         badge: finale ? { key: `${pathway}-stage${stageOfWeek(week)}`, label: `${pathway === 'career' ? 'Career' : 'Enterprise'} Stage ${stageOfWeek(week)} Complete` } : null,
         isActive: true,
@@ -56,6 +61,7 @@ function previewView(d: Draft, rubrics: RubricView[]): MissionView
         reviewMode: d.reviewMode, rubric: rubrics.find((r) => r.key === d.rubricKey) ?? null, status: 'available',
         unlocksAt: new Date().toISOString(), attemptsUsed: 0, maxAttempts: MAX_ATTEMPTS, lastAttempt: null, badge: d.badge ?? null, tips: [],
         slot: slotOfDay(d.day), stars: 0, district: districtOf(d), host: HOSTS[districtOf(d)],
+        mandatory: d.mandatory ?? d.day === 7, criterion: criterionOf(d.bucket), lesson: d.lesson ?? null,
     }
 }
 
@@ -166,7 +172,7 @@ export default function MissionForm({ slug, editing, initial, rubrics, weeks, pa
                     <input type="number" min={0} max={1000} className={inputCls} value={d.tokens} onChange={(e) => set({ tokens: num(e.target.value) })} /></label>
                 <label className="space-y-1"><span className={labelCls}>Estimated minutes</span>
                     <input type="number" min={1} max={480} className={inputCls} value={d.estMinutes} onChange={(e) => set({ estMinutes: num(e.target.value) })} /></label>
-                <label className="space-y-1"><span className={labelCls}>Score bucket</span>
+                <label className="space-y-1"><span className={labelCls}>Counts towards</span>
                     <select className={inputCls} value={d.bucket} onChange={(e) => set({ bucket: e.target.value as Draft['bucket'] })}>
                         {SCORE_BUCKETS.map((b) => <option key={b} value={b}>{BUCKET_LABEL[b]}</option>)}
                     </select></label>
@@ -179,6 +185,30 @@ export default function MissionForm({ slug, editing, initial, rubrics, weeks, pa
                         <option value="">None{autoKind ? ' (auto-marked)' : ''}</option>
                         {rubrics.map((r) => <option key={r.key} value={r.key}>{r.title} ({r.key})</option>)}
                     </select></label>
+            </section>
+
+            <label className="flex items-center gap-2 text-sm font-medium text-foreground">
+                <input type="checkbox" checked={d.mandatory ?? d.day === 7} onChange={(e) => set({ mandatory: e.target.checked })} />
+                Mandatory: students must pass it for the stage to pass (every Show is)
+            </label>
+
+            <section className="space-y-3 rounded-3xl border border-border bg-card p-4">
+                <label className="flex items-center gap-2 text-sm font-bold text-foreground">
+                    <input type="checkbox" checked={Boolean(d.lesson)} onChange={(e) => set({ lesson: e.target.checked ? { title: '', minutes: 10, body: '' } : null })} />
+                    Micro-lesson before the activity (10–20 min, shown as “Learn first”)
+                </label>
+                {d.lesson && (
+                    <div className="grid gap-3 sm:grid-cols-[1fr_120px]">
+                        <label className="space-y-1"><span className={labelCls}>Lesson title</span>
+                            <input className={inputCls} maxLength={120} value={d.lesson.title} onChange={(e) => set({ lesson: { ...d.lesson!, title: e.target.value } })} /></label>
+                        <label className="space-y-1"><span className={labelCls}>Minutes</span>
+                            <input type="number" min={1} max={30} className={inputCls} value={d.lesson.minutes} onChange={(e) => set({ lesson: { ...d.lesson!, minutes: num(e.target.value) } })} /></label>
+                        <label className="space-y-1 sm:col-span-2"><span className={labelCls}>Lesson (short paragraphs; start a line with “- ” for a bullet)</span>
+                            <textarea className={`${inputCls} min-h-[140px]`} maxLength={6000} value={d.lesson.body} onChange={(e) => set({ lesson: { ...d.lesson!, body: e.target.value } })} /></label>
+                        <label className="space-y-1 sm:col-span-2"><span className={labelCls}>Optional video link (https)</span>
+                            <input className={inputCls} value={d.lesson.videoUrl ?? ''} onChange={(e) => set({ lesson: { ...d.lesson!, videoUrl: e.target.value || null } })} /></label>
+                    </div>
+                )}
             </section>
 
             <section className="grid gap-3 sm:grid-cols-[auto_1fr_1fr] sm:items-end">
