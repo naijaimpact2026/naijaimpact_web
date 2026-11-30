@@ -1729,7 +1729,7 @@
           "Certificates"
         ],
         "summary": "My certificates",
-        "description": "Issues any newly earned certificates first. A stage is passed with 60% of its stars (`starsToPass`) **and** its finale (last boss challenge, Week 4 for Stage 1) passed. `next` = the stage being worked towards. `enabled: false` = certificates not switched on yet.",
+        "description": "Issues any newly earned certificates first. A stage is passed with a weighted stage score of 60+ **and** every mandatory quest (each Sunday Show, incl. the finale) passed. `next` = the stage being worked towards. `enabled: false` = certificates not switched on yet.",
         "parameters": [
           {
             "name": "slug",
@@ -1789,9 +1789,15 @@
                             "starsToPass": {
                               "type": "integer"
                             },
+                            "mandatoryDone": {
+                              "type": "integer"
+                            },
+                            "mandatoryTotal": {
+                              "type": "integer"
+                            },
                             "total": {
                               "type": "integer",
-                              "description": "stars as a share of maxStars, 0–100"
+                              "description": "weighted stage score 0–100"
                             },
                             "passMark": {
                               "type": "integer"
@@ -4390,13 +4396,51 @@
       "ScoreBucket": {
         "type": "string",
         "enum": [
+          "skills",
+          "applied",
           "evidence",
+          "teamwork",
+          "showcase",
           "quality",
-          "reflection",
+          "reflection"
+        ],
+        "description": "Blueprint criterion the quest counts towards: skills (verified skills & learning), applied (applied work), evidence (real-world evidence), teamwork, showcase (final showcase). quality / reflection are older names for skills / applied."
+      },
+      "Criterion": {
+        "type": "string",
+        "enum": [
+          "skills",
+          "applied",
+          "evidence",
           "teamwork",
           "showcase"
-        ],
-        "description": "Stage score weights: evidence 40%, quality 25%, reflection 15%, teamwork 10%, showcase 10%."
+        ]
+      },
+      "MissionLesson": {
+        "type": "object",
+        "description": "Micro-lesson shown as “Learn first” before the activity. body: paragraphs separated by blank lines; lines starting “- ” are bullets.",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "body": {
+            "type": "string"
+          },
+          "videoUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
       },
       "ReviewMode": {
         "type": "string",
@@ -5443,6 +5487,23 @@
           },
           "host": {
             "$ref": "#/components/schemas/QuestHost"
+          },
+          "mandatory": {
+            "type": "boolean",
+            "description": "must pass for the stage to pass (every Sunday Show)"
+          },
+          "criterion": {
+            "$ref": "#/components/schemas/Criterion"
+          },
+          "lesson": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MissionLesson"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -6160,51 +6221,94 @@
       },
       "StageScore": {
         "type": "object",
-        "description": "Stars per stage: each quest earns 0–3 stars from its score (85+ = 3, 70+ = 2, 50+ = 1). Pass = stars ≥ 60% of maxStars AND the stage finale passed.",
+        "description": "Official stage score (PM blueprint, 30 Nov 2026): each criterion is the average of the stage’s quests in it; weights Career 25/30/20/10/15, Enterprise 20/30/25/10/15 (skills/applied/evidence/teamwork/showcase), renormalised over criteria present. Pass = weighted ≥ 60 AND every mandatory quest (each Sunday Show, incl. the finale) passed. Stars (0–3 per quest) are what students see.",
         "properties": {
           "stage": {
             "type": "integer"
           },
-          "stars": {
+          "weighted": {
             "type": "integer",
-            "description": "stars earned in this stage"
+            "description": "official stage score 0–100"
           },
-          "maxStars": {
-            "type": "integer",
-            "description": "quests × 3"
-          },
-          "starsToPass": {
-            "type": "integer"
-          },
-          "buckets": {
+          "criteria": {
             "type": "object",
-            "deprecated": true,
-            "description": "Deprecated (24 Nov 2026): replaced by stars. Still sent for older clients.",
+            "description": "criterion → 0–100, null when no quest in it this stage",
             "properties": {
+              "skills": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "applied": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "evidence": {
-                "type": "number"
-              },
-              "quality": {
-                "type": "number"
-              },
-              "reflection": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "teamwork": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "showcase": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             }
           },
+          "mandatoryDone": {
+            "type": "integer"
+          },
+          "mandatoryTotal": {
+            "type": "integer"
+          },
+          "stars": {
+            "type": "integer"
+          },
+          "maxStars": {
+            "type": "integer"
+          },
+          "starsToPass": {
+            "type": "integer",
+            "description": "guide only: 60% of maxStars"
+          },
           "total": {
-            "type": "number",
-            "description": "stars as a share of maxStars, 0–100 (shown on certificates)"
+            "type": "integer",
+            "description": "= weighted (shown on certificates)"
           },
           "passMark": {
             "type": "integer",
-            "description": "percent of maxStars needed (60)"
+            "example": 60
           },
           "passed": {
             "type": "boolean"
@@ -6217,6 +6321,11 @@
           },
           "missionsTotal": {
             "type": "integer"
+          },
+          "buckets": {
+            "type": "object",
+            "deprecated": true,
+            "description": "Deprecated: use criteria."
           }
         }
       },

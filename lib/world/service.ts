@@ -7,7 +7,8 @@ import { NIGERIAN_STATES } from '@/lib/competitions/config'
 import type { User } from '@/lib/types'
 import { aiReview } from './ai-review'
 import { autoGrade, formToText, isFormKind, quizInsights, validateForm } from './grading'
-import { missionScore, stageFinale, stageScores, starsFor } from './progress'
+import { isMandatory, missionScore, stageFinale, stageScores, starsFor } from './progress'
+import { blueprintWrite, selectWithBlueprint } from './columns'
 import { HOSTS, districtOf } from './districts'
 import { semesterClock, stageOfWeek, unlockAt } from './schedule'
 import { WORLD_CONTENT } from './content'
@@ -16,7 +17,7 @@ import { QUIZ_PROFILES } from './content/profiles'
 import { CONTENT_TTL_MS, invalidateWorldCache, ttl } from './cache'
 import { notifyWorld } from './notify'
 import {
-    DEFAULT_PASS_MARK, MAX_ATTEMPTS, slotOfDay, worldLevel,
+    DEFAULT_PASS_MARK, MAX_ATTEMPTS, criterionOf, slotOfDay, worldLevel, type MissionLesson,
     type AttemptPayload, type AttemptStatus, type AttemptView, type CompetitionDetail, type CompetitionSummary,
     type FormConfig, type InstitutionLeagueEntry, type InstitutionView, type MissionConfig, type MissionKind, type MissionStatus,
     type MissionView, type Pathway, type QuizConfig, type PathwayView, type ProgressView, type ReviewMode, type RubricView, type ScoreBucket,
@@ -49,6 +50,8 @@ interface MissionRow
     kind: MissionKind; config: MissionConfig; est_minutes: number; xp: number; tokens: number; bucket: ScoreBucket
     review_mode: ReviewMode; rubric_key: string | null; max_attempts: number; badge: { key: string; label: string } | null
     competition_id: string
+    /** Blueprint columns (undefined until the migration runs). */
+    mandatory?: boolean; lesson?: MissionLesson | null
 }
 interface AttemptRow
 {
@@ -138,9 +141,9 @@ export function loadMissionRows(competitionId: string): Promise<MissionRow[]>
 {
     return ttl(`missions:${competitionId}`, CONTENT_TTL_MS, async () =>
     {
-        const { data, error } = await createServiceClient().from('competition_missions').select(MISSION_COLUMNS)
+        const { data, error } = await selectWithBlueprint<MissionRow[]>(MISSION_COLUMNS, (cols) => createServiceClient().from('competition_missions').select(cols)
             .eq('competition_id', competitionId).eq('verification', 'activity').eq('is_active', true)
-            .order('week').order('day')
+            .order('week').order('day') as unknown as PromiseLike<{ data: MissionRow[] | null; error: { code?: string; message?: string } | null }>)
         if (error) throw error
         return (data ?? []) as MissionRow[]
     })
@@ -388,6 +391,7 @@ export const buildMissionViews = cache(async (competitionId: string, seasonStart
             lastAttempt: last ? toAttemptView(last, config) : null, badge: m.badge ?? null,
             tips: MISSION_TIPS[m.key] ?? [],
             slot: slotOfDay(m.day), stars: starsFor(missionScore(m, mine)), district, host: HOSTS[district],
+            mandatory: isMandatory(m), criterion: criterionOf(m.bucket), lesson: m.lesson ?? null,
         }
     })
     return { views, missions: allMissions, attempts }
@@ -834,17 +838,18 @@ export async function syncContent(slug: string, profile: User, overwrite = false
             is_active: true, sort_order: s.week * 10 + s.day, pathway: s.pathway, stage: stageOfWeek(s.week), week: s.week, day: s.day,
             kind: s.kind, config: s.config, story: s.story, est_minutes: s.estMinutes, tokens: s.tokens, bucket: s.bucket,
             review_mode: s.reviewMode, rubric_key: s.rubricKey ?? null, max_attempts: MAX_ATTEMPTS, badge: s.badge ?? null,
+            mandatory: s.mandatory ?? s.day === 7, lesson: s.lesson ?? null,
         }
         let id = byKey.get(s.key)
         if (id && !overwrite) continue
         if (id)
         {
-            const { error } = await db.from('competition_missions').update(row).eq('id', id)
+            const { error } = await db.from('competition_missions').update(blueprintWrite(row)).eq('id', id)
             if (error) return fail(`Could not update ${s.key}: ${error.message}`)
             updated++
         } else
         {
-            const { data, error } = await db.from('competition_missions').insert(row).select('id').single()
+            const { data, error } = await db.from('competition_missions').insert(blueprintWrite(row)).select('id').single()
             if (error || !data) return fail(`Could not insert ${s.key}: ${error?.message}`)
             id = data.id; inserted++
         }

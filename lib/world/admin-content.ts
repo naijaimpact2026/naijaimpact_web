@@ -3,7 +3,8 @@ import type { User } from '@/lib/types'
 import { invalidateWorldCache } from './cache'
 import { stageOfWeek } from './schedule'
 import { isAdmin, type Result } from './service'
-import { MAX_ATTEMPTS, type MissionConfig, type MissionKind, type Pathway, type ReviewMode, type RubricView, type ScoreBucket } from './types'
+import { blueprintColumns, blueprintWrite } from './columns'
+import { MAX_ATTEMPTS, type MissionLesson, type MissionConfig, type MissionKind, type Pathway, type ReviewMode, type RubricView, type ScoreBucket } from './types'
 import {
     FINALE_RUBRIC, checkMission, checkWeek, isFinaleWeek, isInt, isStr, labelled,
     type AdminMission, type MissionInput, type WeekCheck,
@@ -34,6 +35,7 @@ interface MissionDbRow
     id: string; key: string; pathway: Pathway; stage: number; week: number; day: number; title: string; story: string | null
     kind: MissionKind; config: MissionConfig; xp: number; tokens: number; bucket: ScoreBucket; review_mode: ReviewMode
     rubric_key: string | null; est_minutes: number; max_attempts: number; badge: { key: string; label: string } | null; is_active: boolean
+    mandatory?: boolean; lesson?: MissionLesson | null
 }
 
 const COLUMNS = 'id, key, pathway, stage, week, day, title, story, kind, config, xp, tokens, bucket, review_mode, rubric_key, est_minutes, max_attempts, badge, is_active'
@@ -43,6 +45,7 @@ const COLUMNS = 'id, key, pathway, stage, week, day, title, story, kind, config,
 async function adminWorld(slug: string, profile: User): Promise<Result<{ comp: { id: string; slug: string; weeks: number } }>>
 {
     if (!isAdmin(profile)) return fail(UNAUTHORIZED)
+    await blueprintColumns('') // learn once whether the blueprint columns exist, so writes match
     const { data } = await createServiceClient().from('competitions').select('id, slug, weeks, format').eq('slug', slug).maybeSingle()
     if (!data || data.format !== 'world') return fail(NOT_FOUND)
     return { ok: true, comp: { id: data.id, slug: data.slug, weeks: data.weeks ?? 16 } }
@@ -58,6 +61,7 @@ function toAdmin(r: MissionDbRow, answerKey: Record<string, unknown> | null, att
         id: r.id, key: r.key, pathway: r.pathway, stage: r.stage, week: r.week, day: r.day, title: r.title, story: r.story, kind: r.kind,
         config: r.config, answerKey, xp: r.xp, tokens: r.tokens, bucket: r.bucket, reviewMode: r.review_mode, rubricKey: r.rubric_key,
         estMinutes: r.est_minutes, maxAttempts: r.max_attempts, badge: r.badge, isActive: r.is_active, attempts,
+        mandatory: r.mandatory ?? r.day === 7, lesson: r.lesson ?? null,
     }
 }
 
@@ -83,14 +87,14 @@ export async function listAdminMissions(slug: string, profile: User, filters: Mi
     const a = await adminWorld(slug, profile)
     if (!a.ok) return a
     const db = createServiceClient()
-    let q = db.from('competition_missions').select(COLUMNS).eq('competition_id', a.comp.id).eq('verification', 'activity')
+    let q = db.from('competition_missions').select(await blueprintColumns(COLUMNS)).eq('competition_id', a.comp.id).eq('verification', 'activity')
     if (filters.pathway === 'career' || filters.pathway === 'enterprise') q = q.eq('pathway', filters.pathway)
     if (filters.week) q = q.eq('week', filters.week)
     if (filters.day) q = q.eq('day', filters.day)
     if (filters.active !== undefined) q = q.eq('is_active', filters.active)
     const { data, error } = await q.order('week').order('day').order('pathway').limit(2000)
     if (error) return fail('Could not load missions.')
-    const rows = (data ?? []) as MissionDbRow[]
+    const rows = (data ?? []) as unknown as MissionDbRow[]
     const ids = rows.map((r) => r.id)
     const [keys, counts] = await Promise.all([
         ids.length ? db.from('competition_mission_keys').select('mission_id, answer_key').in('mission_id', ids) : Promise.resolve({ data: [] }),
@@ -137,13 +141,14 @@ const baseKey = (m: { pathway: Pathway; week: number; day: number }) => `${m.pat
 
 function toRow(competitionId: string, m: MissionInput)
 {
-    return {
+    return blueprintWrite({
         competition_id: competitionId, zone_key: m.pathway === 'career' ? 'career_district' : 'enterprise_hub',
         title: m.title.trim(), description: null, xp: m.xp, verification: 'activity', auto_metric: null, target: 1, proof_hint: null,
         sort_order: m.week * 10 + m.day, pathway: m.pathway, stage: stageOfWeek(m.week), week: m.week, day: m.day,
         kind: m.kind, config: m.config, story: m.story?.trim() || null, est_minutes: m.estMinutes, tokens: m.tokens, bucket: m.bucket,
         review_mode: m.reviewMode, rubric_key: m.rubricKey || null, badge: m.badge ?? null,
-    }
+        mandatory: m.mandatory ?? m.day === 7, lesson: m.lesson ?? null,
+    })
 }
 
 /** Answer keys are only kept for auto-graded kinds (a stale key on a form mission is removed). */
@@ -160,13 +165,13 @@ async function saveKey(missionId: string, m: MissionInput): Promise<string | nul
 async function loadOne(competitionId: string, id: string): Promise<AdminMission | null>
 {
     const db = createServiceClient()
-    const { data } = await db.from('competition_missions').select(COLUMNS).eq('id', id).eq('competition_id', competitionId).eq('verification', 'activity').maybeSingle()
+    const { data } = await db.from('competition_missions').select(await blueprintColumns(COLUMNS)).eq('id', id).eq('competition_id', competitionId).eq('verification', 'activity').maybeSingle()
     if (!data) return null
     const [{ data: k }, counts] = await Promise.all([
         db.from('competition_mission_keys').select('answer_key').eq('mission_id', id).maybeSingle(),
         attemptCounts([id]),
     ])
-    return toAdmin(data as MissionDbRow, (k?.answer_key as Record<string, unknown>) ?? null, counts.get(id) ?? 0)
+    return toAdmin(data as unknown as MissionDbRow, (k?.answer_key as Record<string, unknown>) ?? null, counts.get(id) ?? 0)
 }
 
 export async function getAdminMission(slug: string, profile: User, id: string): Promise<Result<{ mission: AdminMission }>>
@@ -253,12 +258,12 @@ export async function duplicateMissions(slug: string, profile: User, input: { mi
     if (!a.ok) return a
     if (!isInt(input.toWeek, 1, a.comp.weeks)) return fail(`Week must be 1–${a.comp.weeks}.`)
     const db = createServiceClient()
-    let q = db.from('competition_missions').select(COLUMNS).eq('competition_id', a.comp.id).eq('verification', 'activity')
+    let q = db.from('competition_missions').select(await blueprintColumns(COLUMNS)).eq('competition_id', a.comp.id).eq('verification', 'activity')
     if (input.missionId) q = q.eq('id', input.missionId)
     else if (input.pathway && input.fromWeek) q = q.eq('pathway', input.pathway).eq('week', input.fromWeek).eq('is_active', true)
     else return fail('Choose a mission, or a pathway and week to copy.')
     const { data } = await q.order('day')
-    const rows = (data ?? []) as MissionDbRow[]
+    const rows = (data ?? []) as unknown as MissionDbRow[]
     if (rows.length === 0) return fail('Nothing to copy.')
     const { data: keys } = await db.from('competition_mission_keys').select('mission_id, answer_key').in('mission_id', rows.map((r) => r.id))
     const keyMap = new Map(((keys ?? []) as { mission_id: string; answer_key: Record<string, unknown> }[]).map((k) => [k.mission_id, k.answer_key]))

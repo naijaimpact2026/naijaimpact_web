@@ -9,6 +9,7 @@ import { TOKENS_LABEL, XP_LABEL } from '@/lib/world/types'
 import { DAY_LONG, KIND_META, REVIEW_META, STATUS_META, calmMotion } from '@/lib/world/ui'
 import MissionPlayer from '@/components/app/world/mission/MissionPlayer'
 import MissionGuide from '@/components/app/world/mission/MissionGuide'
+import LessonCard from '@/components/app/world/campus3d/LessonCard'
 
 export const dynamic = 'force-dynamic'
 
@@ -67,6 +68,7 @@ export default async function WorldMissionPage({ params }: { params: Promise<{ s
                 </p>
             )}
 
+            {m.lesson && m.status !== 'locked' && <LessonCard lesson={m.lesson} open={m.status === 'available' && attempts.length === 0} color={boss ? '#D97706' : color} />}
             {m.status !== 'locked' && m.status !== 'passed' && <MissionGuide slug={slug} mission={m} color={boss ? '#D97706' : color} />}
 
             <MissionPlayer slug={slug} mission={m} attempts={attempts} color={color} homeHref={home} defaults={defaults} />

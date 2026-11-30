@@ -8,6 +8,7 @@ import { DISTRICTS } from '@/lib/world/districts'
 import { QUEST_SLOT_LABEL, TOKENS_LABEL, XP_LABEL, type MissionView } from '@/lib/world/types'
 import { DAY_LONG, STATUS_META } from '@/lib/world/ui'
 import MissionPlayer from '../mission/MissionPlayer'
+import LessonCard from './LessonCard'
 import { Stars } from './Stars'
 
 /** Bottom sheet on phones, centred dialog on larger screens (shared by the Campus panels). */
@@ -68,6 +69,7 @@ function Body({ slug, quest: q, color, base, onClose }: { slug: string; quest: M
             </DialogHeader>
 
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-5">
+                {q.lesson && q.status !== 'locked' && <LessonCard lesson={q.lesson} open={q.status === 'available' && !q.lastAttempt} color={accent} />}
                 {q.tips.length > 0 && q.status !== 'locked' && (
                     <details className="group rounded-2xl border border-border bg-muted/40 px-4 py-3 text-sm" open={q.status === 'available' && q.slot !== 'play'}>
                         <summary className="flex cursor-pointer list-none items-center justify-between font-bold text-foreground">
