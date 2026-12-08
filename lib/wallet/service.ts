@@ -4,6 +4,7 @@ import { rateLimit, RATE_LIMITED } from '@/lib/rate-limit'
 import { paystackInitialize, paystackVerify } from '@/lib/payments/paystack'
 import { closeIntent, settleSuccessfulCharge } from '@/lib/payments/settle'
 import { bankNameForCode, listNigerianBanks, resolveNuban, type Bank } from './banks'
+import { tryAutoPayout } from './payouts'
 import type { Transaction, User, Wallet } from '@/lib/types'
 
 /*
@@ -466,12 +467,15 @@ export type WithdrawalInput = { amount: number; accountNumber: string; pin: stri
 
 /**
  * Request a bank withdrawal: verify the PIN, then hold (debit) the amount and
- * record a pending withdrawal atomically. Payouts are made manually.
+ * record a pending withdrawal atomically. Then try to pay it automatically
+ * (lib/wallet/payouts.ts); if it doesn't qualify it waits for an admin at
+ * /app/admin/withdrawals. Status: 'pending' (waiting), 'processing' (sent to
+ * Paystack) or 'success' (paid).
  */
 export async function requestWithdrawal(
   profile: User,
   input: WithdrawalInput
-): Promise<WalletResult<{ status: 'pending'; reference: string; accountName: string }>> {
+): Promise<WalletResult<{ status: 'pending' | 'processing' | 'success'; reference: string; accountName: string }>> {
   const amount = input.amount
   if (!isAmount(amount) || amount < MIN_WITHDRAWAL) return fail(`Minimum withdrawal amount is ₦${MIN_WITHDRAWAL}`)
   if (!(await rateLimit(`withdraw:${profile.id}`, 5, 3600))) return rateLimited()
@@ -518,12 +522,13 @@ export async function requestWithdrawal(
     return fail('Withdrawal request failed. Please try again.', 503)
   }
 
-  // Bank code helps whoever pays it out; the hold above is already final.
+  // The bank code is what a Paystack transfer needs; the hold above is already final.
   if (bankCode) {
     await db.from('transactions').update({ bank_code: bankCode }).eq('ref', reference).eq('type', 'withdrawal')
   }
 
-  return { ok: true, status: 'pending', reference, accountName }
+  const status = await tryAutoPayout(reference)
+  return { ok: true, status, reference, accountName }
 }
 
 // ─────────────────────────────────────────────

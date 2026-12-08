@@ -4,13 +4,15 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { paystackVerify } from '@/lib/payments/paystack'
 import { closeIntent, settleSuccessfulCharge } from '@/lib/payments/settle'
 import { runJobMaintenance } from '@/lib/artisan-jobs-maintenance'
+import { reconcilePayouts } from '@/lib/wallet/payouts'
 
 // Recovers payments whose webhook never arrived (or failed): every pending
 // payment_intent older than a few minutes is checked against Paystack and
 // settled through the same code as the webhook. Safe to run repeatedly or
 // concurrently — settlement is idempotent.
 //
-// Also runs the daily artisan-job housekeeping (expire stale requests, remind
+// Also settles withdrawal payouts left 'processing' (missed transfer webhook)
+// and runs the daily artisan-job housekeeping (expire stale requests, remind
 // customers to approve), since the Vercel Hobby plan limits cron jobs to
 // once a day.
 
@@ -108,6 +110,13 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     }
   }
 
+  let payouts: Awaited<ReturnType<typeof reconcilePayouts>> | { error: string }
+  try {
+    payouts = await reconcilePayouts(started + TIME_BUDGET_MS + 5_000)
+  } catch (err) {
+    payouts = { error: err instanceof Error ? err.message : 'payout reconcile failed' }
+  }
+
   let jobs: Awaited<ReturnType<typeof runJobMaintenance>> | { error: string }
   try {
     jobs = await runJobMaintenance(admin)
@@ -115,18 +124,23 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     jobs = { error: err instanceof Error ? err.message : 'job maintenance failed' }
   }
 
-  const ok = summary.errors === 0 && !('error' in jobs) && jobs.errors === 0
+  const ok =
+    summary.errors === 0 && !('error' in jobs) && jobs.errors === 0 && !('error' in payouts) && payouts.errors === 0
   if (run) {
     await admin
       .from('cron_runs')
-      .update({ finished_at: new Date().toISOString(), ok, summary: { ...summary, jobs } })
+      .update({ finished_at: new Date().toISOString(), ok, summary: { ...summary, payouts, jobs } })
       .eq('id', run.id)
   }
   if (summary.needsReview > 0) {
     console.error(`${JOB}: ${summary.needsReview} payment(s) need manual review (payment_intents.status = 'needs_review')`)
   }
 
-  return NextResponse.json({ ok, ...summary, jobs, timestamp: new Date().toISOString() })
+  if (!('error' in payouts) && payouts.stuck > 0) {
+    console.error(`${JOB}: ${payouts.stuck} payout(s) still processing after 72h — check them in the Paystack dashboard`)
+  }
+
+  return NextResponse.json({ ok, ...summary, payouts, jobs, timestamp: new Date().toISOString() })
 }
 
 export async function POST(request: NextRequest): Promise<NextResponse> {

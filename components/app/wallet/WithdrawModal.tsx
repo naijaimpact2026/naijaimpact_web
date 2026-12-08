@@ -111,6 +111,7 @@ export default function WithdrawModal({
 
   // Captured bank details to pass to step 2
   const [bankDetails, setBankDetails] = useState<BankFormValues | null>(null)
+  const [payoutStatus, setPayoutStatus] = useState<'pending' | 'processing' | 'success'>('pending')
 
   const bankForm = useForm<BankFormValues>({
     resolver: zodResolver(bankSchema),
@@ -243,9 +244,8 @@ export default function WithdrawModal({
 
     try {
       const result = await requestWithdrawal(
-        bankDetails.bankName,
+        bankDetails.bankCode,
         bankDetails.accountNumber,
-        bankDetails.accountName,
         bankDetails.amount,
         values.pin
       )
@@ -263,6 +263,7 @@ export default function WithdrawModal({
         return
       }
 
+      setPayoutStatus(result.data?.status ?? 'pending')
       setStep('success')
     } catch {
       setError('Withdrawal request failed. Please try again.')
@@ -324,7 +325,9 @@ export default function WithdrawModal({
         {step === 'success' && (
           <>
             <DialogHeader>
-              <DialogTitle className="text-xl font-bold">Withdrawal Requested</DialogTitle>
+              <DialogTitle className="text-xl font-bold">
+                {payoutStatus === 'success' ? 'Withdrawal sent' : 'Withdrawal requested'}
+              </DialogTitle>
             </DialogHeader>
             <div className="py-8 text-center space-y-4">
               <div className="flex justify-center">
@@ -337,7 +340,7 @@ export default function WithdrawModal({
                   {formatNGN(bankDetails?.amount ?? 0)}
                 </p>
                 <p className="text-xs font-semibold text-emerald-600 mt-1 uppercase tracking-wider">
-                  Withdrawal Pending
+                  {payoutStatus === 'success' ? 'Sent' : payoutStatus === 'processing' ? 'Processing' : 'Pending'}
                 </p>
               </div>
 
@@ -357,7 +360,11 @@ export default function WithdrawModal({
               </div>
 
               <p className="text-xs text-muted-foreground">
-                Your transfer is being processed. Funds typically settle within minutes to a few hours depending on the receiving bank.
+                {payoutStatus === 'success'
+                  ? 'The money is on its way to your bank. Most banks show it within minutes.'
+                  : payoutStatus === 'processing'
+                    ? 'We have sent the transfer. Most banks show it within minutes; we will notify you when it lands.'
+                    : 'We will review and send it shortly, and notify you when it is on its way. If it can’t be sent, the money goes back to your wallet.'}
               </p>
               <Button onClick={handleClose} className="w-full mt-2 rounded-xl gradient-primary text-white">
                 Done
