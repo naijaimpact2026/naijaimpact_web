@@ -2,7 +2,8 @@ import Link from 'next/link'
 import { Award, CheckCircle2, Coins, Hourglass, Lock, Medal, ShieldCheck, Sparkles, Zap } from 'lucide-react'
 import type { User } from '@/lib/types'
 import { characterPreviewUrl } from '@/lib/competitions/config'
-import { BUCKET_WEIGHTS, STAGE_WEEKS, TOKENS_LABEL, XP_LABEL, type CompetitionDetail, type MissionView, type ProgressView, type ScoreBucket, type StageScore } from '@/lib/world/types'
+import { CRITERIA, CRITERION_LABEL, STAGE_WEEKS, TOKENS_LABEL, XP_LABEL, type CompetitionDetail, type MissionView, type ProgressView, type StageScore } from '@/lib/world/types'
+import { Stars } from '../campus3d/Stars'
 import { DAY_NAMES, KIND_META } from '@/lib/world/ui'
 import { AnimatedBar, CountUp } from '../fx'
 
@@ -12,7 +13,6 @@ import { AnimatedBar, CountUp } from '../fx'
  * so the mobile app can render the same screen from the same endpoints.
  */
 
-const BUCKET_LABEL: Record<ScoreBucket, string> = { evidence: 'Evidence', quality: 'Quality', reflection: 'Reflection', teamwork: 'Teamwork', showcase: 'Showcase' }
 
 export default function WorldPassport({ competition: c, profile, progress, missions }: { competition: CompetitionDetail; profile: User; progress: ProgressView; missions: MissionView[] })
 {
@@ -134,35 +134,34 @@ export default function WorldPassport({ competition: c, profile, progress, missi
 
 function StageCard({ stage: s, color }: { stage: StageScore; color: string })
 {
-    const gap = Math.max(0, s.passMark - s.total)
+    const gap = Math.max(0, s.passMark - s.weighted)
+    const showsLeft = Math.max(0, s.mandatoryTotal - s.mandatoryDone)
     const firstWeek = (s.stage - 1) * STAGE_WEEKS + 1
     return (
         <div className="rounded-3xl border border-border bg-card p-4 sm:p-5 space-y-4">
             <div className="flex items-start justify-between gap-3">
                 <div>
                     <h3 className="text-sm font-bold text-foreground">Stage {s.stage} <span className="font-semibold text-muted-foreground">· Weeks {firstWeek}–{firstWeek + STAGE_WEEKS - 1}</span></h3>
-                    <p className="text-xs text-muted-foreground">{s.missionsDone}/{s.missionsTotal} missions · pass mark {s.passMark}</p>
+                    <p className="text-xs text-muted-foreground">{s.missionsDone}/{s.missionsTotal} quests done · <Stars n={3} size="h-3 w-3" /> {s.stars}/{s.maxStars} stars</p>
                 </div>
                 <div className="text-right">
-                    <p className="text-2xl font-extrabold tabular-nums text-foreground"><CountUp value={s.total} /></p>
-                    <p className="text-[11px] font-semibold text-muted-foreground">out of 100</p>
+                    <p className="text-2xl font-extrabold tabular-nums text-foreground"><CountUp value={s.weighted} /><span className="text-base font-bold text-muted-foreground">/100</span></p>
+                    <p className="text-[11px] font-semibold text-muted-foreground">stage score · pass {s.passMark}</p>
                 </div>
             </div>
             <ul className="space-y-2">
-                {(Object.keys(BUCKET_WEIGHTS) as ScoreBucket[]).map((b) => (
-                    <li key={b} className="grid grid-cols-[92px_1fr_32px] items-center gap-3 text-xs">
-                        <span className="font-semibold text-foreground">{BUCKET_LABEL[b]} <span className="text-muted-foreground">{BUCKET_WEIGHTS[b]}%</span></span>
-                        <AnimatedBar pct={s.buckets[b]} color={color} />
-                        <span className="text-right font-bold tabular-nums text-foreground">{s.buckets[b]}</span>
+                {CRITERIA.filter((c) => s.criteria[c] !== null).map((c) => (
+                    <li key={c} className="grid grid-cols-[132px_1fr_32px] items-center gap-3 text-xs">
+                        <span className="font-semibold text-foreground">{CRITERION_LABEL[c]}</span>
+                        <AnimatedBar pct={s.criteria[c] ?? 0} color={color} />
+                        <span className="text-right font-bold tabular-nums text-foreground">{s.criteria[c]}</span>
                     </li>
                 ))}
             </ul>
             <p className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold ${s.passed ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-muted text-muted-foreground'}`}>
                 {s.passed
                     ? <><Sparkles className="h-4 w-4" /> Stage passed. Your certificate is ready and the next stage is unlocked.</>
-                    : gap > 0
-                        ? <><Lock className="h-4 w-4" /> {gap} more point{gap === 1 ? '' : 's'}{s.finalePassed ? '' : `, then pass the Week ${firstWeek + STAGE_WEEKS - 1} finale,`} to pass this stage.</>
-                        : <><Lock className="h-4 w-4" /> Score reached. Pass the Week {firstWeek + STAGE_WEEKS - 1} finale to complete this stage.</>}
+                    : <><Lock className="h-4 w-4" /> {[gap > 0 ? `${gap} more point${gap === 1 ? '' : 's'} on the stage score` : null, showsLeft > 0 ? `${showsLeft} Sunday Show${showsLeft === 1 ? '' : 's'} to pass (incl. the Week ${firstWeek + STAGE_WEEKS - 1} finale)` : null].filter(Boolean).join(' and ') || 'Almost there'} to pass this stage.</>}
             </p>
         </div>
     )

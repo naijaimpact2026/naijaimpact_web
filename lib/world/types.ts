@@ -22,7 +22,26 @@ export type MissionKind =
     | 'live_event'  // attend a moderated live event (check-in)
     | 'boss'        // Sunday boss challenge / stage showcase (human-judged)
 
-export type ScoreBucket = 'evidence' | 'quality' | 'reflection' | 'teamwork' | 'showcase'
+/**
+ * Score criterion a quest counts towards (the blueprint's five): skills (verified skills / learning),
+ * applied (applied work / prototype), evidence (real-world evidence), teamwork (teamwork / ethics),
+ * showcase (final showcase / pitch). 'quality' and 'reflection' are older names for skills and applied.
+ */
+export type ScoreBucket = 'skills' | 'applied' | 'evidence' | 'teamwork' | 'showcase' | 'quality' | 'reflection'
+export type Criterion = 'skills' | 'applied' | 'evidence' | 'teamwork' | 'showcase'
+export const CRITERIA: Criterion[] = ['skills', 'applied', 'evidence', 'teamwork', 'showcase']
+export const CRITERION_LABEL: Record<Criterion, string> = {
+    skills: 'Verified skills & learning', applied: 'Applied work', evidence: 'Real-world evidence', teamwork: 'Teamwork & ethics', showcase: 'Final showcase',
+}
+/** Blueprint weights per pathway (percent, sum 100). */
+export const CRITERIA_WEIGHTS: Record<Pathway, Record<Criterion, number>> = {
+    career: { skills: 25, applied: 30, evidence: 20, teamwork: 10, showcase: 15 },
+    enterprise: { skills: 20, applied: 30, evidence: 25, teamwork: 10, showcase: 15 },
+}
+export const criterionOf = (b: ScoreBucket): Criterion => (b === 'quality' ? 'skills' : b === 'reflection' ? 'applied' : b)
+
+/** Short lesson shown before a quest (the blueprint's weekly micro-lesson). */
+export interface MissionLesson { title: string; minutes: number; body: string; videoUrl?: string | null }
 export type ReviewMode = 'auto' | 'ai' | 'human'
 export type AttemptStatus = 'in_review' | 'passed' | 'needs_revision' | 'rejected'
 export type MissionStatus = 'locked' | 'available' | AttemptStatus
@@ -169,6 +188,20 @@ export interface MissionView
     badge: { key: string; label: string } | null
     /** "How to do this" — 1–3 practical steps to show before the activity. */
     tips: string[]
+    /** Weekly quest slot from the day: play (Mon), do (Wed), show (Sun); null for older off-day missions. */
+    slot: QuestSlot | null
+    /** Stars earned so far (0–3) from the score that counts. */
+    stars: number
+    /** District in the 3D Campus where this quest happens. */
+    district: 'learning_academy' | 'career_district' | 'enterprise_hub' | 'competition_arena' | 'rewards_exchange'
+    /** Who greets the player there. character = index into the avatar characters. */
+    host: { name: string; character: number; line: string }
+    /** Must be passed for the stage to pass (weekly Show, stage finales). */
+    mandatory: boolean
+    /** Blueprint criterion this quest counts towards. */
+    criterion: Criterion
+    /** Micro-lesson shown before the activity (usually on Play). */
+    lesson: MissionLesson | null
 }
 
 export interface PathwayView
@@ -213,12 +246,25 @@ export interface InstitutionView
 export interface StageScore
 {
     stage: number
-    /** Each bucket 0–100 (average of counted missions). */
-    buckets: Record<ScoreBucket, number>
-    /** Weighted total 0–100 (40/25/15/10/10). */
+    /** @deprecated Use `criteria`. Old 5-bucket view, still sent for older clients. */
+    buckets: Record<'evidence' | 'quality' | 'reflection' | 'teamwork' | 'showcase', number>
+    /** Blueprint criteria, each 0–100 (average of the stage's quests in it); null = no quest in it this stage. */
+    criteria: Record<Criterion, number | null>
+    /** Official weighted score 0–100 with the pathway's blueprint weights (renormalised over criteria present). */
+    weighted: number
+    /** Mandatory quests (weekly Show, finales) passed / total. */
+    mandatoryDone: number
+    mandatoryTotal: number
+    /** Stars earned in this stage (0–3 per quest). */
+    stars: number
+    /** Most stars possible (quests × 3). */
+    maxStars: number
+    /** Stars needed to reach the pass mark. */
+    starsToPass: number
+    /** The official stage score 0–100 (= weighted). Shown on certificates. */
     total: number
     passMark: number
-    /** total >= passMark AND the stage finale (last boss challenge) passed. */
+    /** weighted >= passMark AND every mandatory quest passed (incl. the stage finale). */
     passed: boolean
     /** The stage finale (e.g. Week 4 showcase) has been passed. */
     finalePassed: boolean
@@ -234,6 +280,8 @@ export interface ProgressView
     rank: number | null
     stages: StageScore[]
     badges: { key: string; label: string; icon: string | null; awardedAt: string }[]
+    /** Consecutive Lagos days with a campus drop claimed or a quest submitted. */
+    streak: number
 }
 
 export interface WorldLeaderboardEntry
@@ -327,8 +375,21 @@ export const XP_LABEL = 'XP'
 export const TOKENS_LABEL = 'HubTokens'
 export const MAX_ATTEMPTS = 3
 export const STAGE_WEEKS = 4
-export const BUCKET_WEIGHTS: Record<ScoreBucket, number> = { evidence: 40, quality: 25, reflection: 15, teamwork: 10, showcase: 10 }
 export const DEFAULT_PASS_MARK = 60
+
+// ─── Weekly rhythm: three quests a week (24 Nov 2026) ────────────────────────
+
+/** Play = a game in the Learning Academy, Do = one real-world task at your HQ, Show = the Sunday showcase in the Arena. */
+export type QuestSlot = 'play' | 'do' | 'show'
+export const QUEST_SLOTS: QuestSlot[] = ['play', 'do', 'show']
+/** Day of the week each quest opens (1 = Monday). */
+export const QUEST_DAY: Record<QuestSlot, number> = { play: 1, do: 3, show: 7 }
+export const QUEST_SLOT_LABEL: Record<QuestSlot, string> = { play: 'Play', do: 'Do', show: 'Show' }
+export const slotOfDay = (day: number): QuestSlot | null => (day === 1 ? 'play' : day === 3 ? 'do' : day === 7 ? 'show' : null)
+/** Kinds each slot accepts. */
+export const SLOT_KINDS: Record<QuestSlot, MissionKind[]> = { play: ['quiz', 'sort', 'scenario'], do: ['evidence', 'video'], show: ['boss'] }
+/** Most fields a Do or Show form may have (keeps quests light). */
+export const MAX_QUEST_FIELDS = 3
 
 /** World XP levels (a pathway earns ~5,500 XP per 4-week stage). */
 export const WORLD_LEVELS = [
@@ -439,7 +500,7 @@ export interface MyCertificatesView
     enabled: boolean
     certificates: CertificateView[]
     /** The stage the player is working towards (null when every stage is certified). */
-    next: { stage: number; stageName: string; total: number; passMark: number; finalePassed: boolean; finaleWeek: number } | null
+    next: { stage: number; stageName: string; total: number; passMark: number; stars: number; maxStars: number; starsToPass: number; mandatoryDone: number; mandatoryTotal: number; finalePassed: boolean; finaleWeek: number } | null
 }
 
 // ─── Rewards Exchange ────────────────────────────────────────────────────────

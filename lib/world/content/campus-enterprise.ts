@@ -1,133 +1,134 @@
-import { CONSENT, HONEST, NO_PII, area, file, form, link, num, pick, text, video, type SeedMission } from './types'
+import { CONSENT, HONEST, NO_PII, area, file, form, line, video, type SeedMission } from './types'
 
 /*
- * Enterprise Development pathway — Stage 1 "Identify & Innovate" (weeks 1–4).
- * DRAFT content from the Weeks 1–4 playbook. Simulations are labelled as
- * practice and never count as real validation.
+ * Enterprise Development pathway — Stage 1 "Discover" (weeks 1–4), PM blueprint
+ * ("Hubnovo Competition: Step-by-Step Format", 30 Nov 2026):
+ *   Module 1 Opportunity Hunt & Problem Discovery (wk 1–2): interview users,
+ *     find an unmet need. Unlock: problem statement and interview notes.
+ *   Module 2 Market Validation & Competition (wk 3–4): test two ideas and
+ *     validate one with real feedback. Unlock: validation report, pivot decision.
+ * Three quests a week: Play (Mon, game + micro-lesson, skills), Do (Wed, one
+ * real-world task, evidence), Show (Sun, judged, mandatory, applied work, ends
+ * with a reflection). Simulations are labelled as practice and never count as
+ * real validation. DRAFT for the curriculum lead to edit in admin.
  */
 
 export const ENTERPRISE_STAGE1: SeedMission[] = [
-    // ─── Week 1 — Spot problems & opportunities ──────────────────────────────
+    // ─── Week 1 — Module 1: spot problems ────────────────────────────────────
     {
-        key: 'e-w1-d1', pathway: 'enterprise', week: 1, day: 1, kind: 'evidence', bucket: 'evidence', reviewMode: 'ai', rubricKey: 'evidence', estMinutes: 20, xp: 60, tokens: 5,
-        title: 'Community Plaza: three everyday problems',
-        story: 'Walk into the Community Plaza. Photograph or describe three everyday problems around you — school, community, market or city — and tag who is affected.',
+        key: 'e-w1-play', pathway: 'enterprise', week: 1, day: 1, kind: 'sort', bucket: 'skills', reviewMode: 'auto', estMinutes: 8, xp: 100, tokens: 10,
+        title: 'Problem Hunt: real problem or just an idea?',
+        lesson: { title: 'Start with a problem, not an idea', minutes: 10, body: `Most new businesses fail because nobody needed what they built. Strong founders start with a real problem: a specific group of people with a pain that happens often and costs them time, money or stress.
+
+A good problem statement names:
+
+- who has it (“traders at Mile 12 market”)
+- what happens (“tomatoes spoil before they sell”)
+- how often and how much it hurts (“about a fifth of stock every week”)
+
+Ideas that start from a technology (“an app with AI and blockchain”) are usually solutions looking for a problem. Find the pain first; the solution comes later.` },
+        story: 'Great businesses start with a real problem, not a cool idea. Sort what you hear around the Enterprise Hub.',
+        config: {
+            prompt: 'Drag each one into the right group.',
+            bins: [{ id: 'problem', label: 'A real problem (who + what hurts)' }, { id: 'idea', label: 'An idea looking for a problem' }],
+            items: [
+                { id: 'i1', label: 'Market traders lose stock every week as tomatoes spoil in the heat' },
+                { id: 'i2', label: 'Build an app that uses AI and blockchain' },
+                { id: 'i3', label: 'Students queue two hours to print assignments before deadlines' },
+                { id: 'i4', label: 'Start a drone company because drones are cool' },
+                { id: 'i5', label: 'Mothers travel 40 minutes to buy baby formula' },
+                { id: 'i6', label: 'Make a social network, but better' },
+                { id: 'i7', label: 'Small shops lose sales because they only take cash' },
+                { id: 'i8', label: 'Sell smart watches since everyone likes gadgets' },
+                { id: 'i9', label: 'Okada riders waste hours when the filling station runs dry' },
+                { id: 'i10', label: 'Launch an NFT collection for my street' },
+            ],
+        },
+        answerKey: { correct: { i1: 'problem', i2: 'idea', i3: 'problem', i4: 'idea', i5: 'problem', i6: 'idea', i7: 'problem', i8: 'idea', i9: 'problem', i10: 'idea' } },
+    },
+    {
+        key: 'e-w1-d6', pathway: 'enterprise', week: 1, day: 3, kind: 'evidence', bucket: 'evidence', reviewMode: 'ai', rubricKey: 'evidence', estMinutes: 30, xp: 200, tokens: 20,
+        title: 'Spot a real problem',
+        story: 'Go and watch a busy place for 20 minutes: a queue, a market, a bus park. Snap a photo of a problem people face there (no faces) and tell us who it affects.',
         config: form([
-            area('p1', 'Problem 1 — what happens, where, who is affected', 20), file('p1_photo', 'Photo (optional, no faces)', ['image'], { required: false }),
-            area('p2', 'Problem 2 — what happens, where, who is affected', 20), file('p2_photo', 'Photo (optional, no faces)', ['image'], { required: false }),
-            area('p3', 'Problem 3 — what happens, where, who is affected', 20), file('p3_photo', 'Photo (optional, no faces)', ['image'], { required: false }),
+            file('photo', 'A photo of the problem (no faces) or your notes', ['image', 'pdf'], { required: true }),
+            line('who', 'The problem in one line: who it affects and how often'),
         ], { checklist: [NO_PII] }),
     },
     {
-        key: 'e-w1-d2', pathway: 'enterprise', week: 1, day: 2, kind: 'evidence', bucket: 'evidence', reviewMode: 'ai', rubricKey: 'evidence', estMinutes: 30, xp: 80, tokens: 8,
-        title: 'Problem Detective: two interviews',
-        story: 'Interview two consenting people about recurring frustrations. Log their exact needs — not their names.',
-        config: form([
-            text('person1', 'Person 1 — role/context (e.g. “trader at a market”, no name)'),
-            area('needs1', 'Their frustrations and exact needs, in their words', 30),
-            text('person2', 'Person 2 — role/context (no name)'),
-            area('needs2', 'Their frustrations and exact needs, in their words', 30),
-        ], { checklist: [CONSENT, NO_PII] }),
-    },
-    {
-        key: 'e-w1-d3', pathway: 'enterprise', week: 1, day: 3, kind: 'board', bucket: 'quality', reviewMode: 'ai', rubricKey: 'practice', estMinutes: 20, xp: 60, tokens: 5,
-        title: 'Problem Explorer: map causes and consequences',
-        story: 'Explore the neighbourhood sectors (education, jobs, agriculture, health…). For each shortlisted problem, map its causes, how often it happens and its consequences.',
-        config: form([
-            pick('sector', 'Main sector', ['Education', 'Jobs & skills', 'Agriculture & food', 'Health', 'Transport', 'Energy', 'Finance', 'Other']),
-            area('causes', 'Causes', 20), area('frequency', 'How often / how many people', 10), area('consequences', 'Consequences if nothing changes', 20),
-        ], { variant: 'problem_map' }),
-    },
-    {
-        key: 'e-w1-d4', pathway: 'enterprise', week: 1, day: 4, kind: 'board', bucket: 'quality', reviewMode: 'ai', rubricKey: 'practice', estMinutes: 20, xp: 70, tokens: 7,
-        title: '5 Whys board',
-        story: 'Use the 5 Whys board to dig to the root cause of one problem, then note how people work around it today.',
-        config: form([
-            text('problem', 'The problem'),
-            { id: 'whys', label: 'Why?', type: 'text', required: true, repeat: 5 },
-            area('root', 'Root cause', 10),
-            area('workarounds', 'Current workarounds people use', 15),
-        ], { variant: 'five_whys' }),
-    },
-    {
-        key: 'e-w1-d5', pathway: 'enterprise', week: 1, day: 5, kind: 'team', bucket: 'teamwork', reviewMode: 'ai', rubricKey: 'practice', estMinutes: 30, xp: 80, tokens: 8,
-        title: 'Opportunity Hunt: problem scorecard',
-        story: 'With your squad, score three problems on urgency, reach, your ability to act and ethical impact (1–5 each). Rank them.',
-        config: form([
-            text('squad', 'Squad name'),
-            text('a', 'Problem A'), num('a_score', 'Problem A total score (4–20)', 4, 20),
-            text('b', 'Problem B'), num('b_score', 'Problem B total score (4–20)', 4, 20),
-            text('c', 'Problem C'), num('c_score', 'Problem C total score (4–20)', 4, 20),
-            area('ranking', 'Your ranking and why the team agreed', 20),
-        ], { variant: 'scorecard', checklist: [HONEST] }),
-    },
-    {
-        key: 'e-w1-d6', pathway: 'enterprise', week: 1, day: 6, kind: 'evidence', bucket: 'evidence', reviewMode: 'ai', rubricKey: 'evidence', estMinutes: 45, xp: 100, tokens: 10,
-        title: 'Reality mission: observe or survey',
-        story: 'Safely observe a local process (a queue, a market, a bus park) or survey 10 people online/offline. Upload anonymised findings.',
-        config: form([
-            pick('method', 'Method', ['Observation', 'Survey (10+ people)']),
-            area('findings', 'What you found (numbers if you have them)', 40),
-            file('evidence', 'Anonymised photo, notes or survey summary', ['image', 'pdf'], { required: false }),
-        ], { checklist: [CONSENT, NO_PII] }),
-    },
-    {
-        key: 'e-w1-d7', pathway: 'enterprise', week: 1, day: 7, kind: 'boss', bucket: 'showcase', reviewMode: 'human', rubricKey: 'boss', estMinutes: 30, xp: 500, tokens: 20,
+        key: 'e-w1-d7', pathway: 'enterprise', week: 1, day: 7, kind: 'boss', bucket: 'applied', reviewMode: 'human', rubricKey: 'boss', estMinutes: 25, xp: 500, tokens: 20, mandatory: true,
         title: 'Boss challenge: Problem Hunter',
-        story: 'Pitch one problem and prove it matters — in 90 seconds.',
+        story: 'Pitch one problem and prove it matters, in 90 seconds.',
         badge: { key: 'problem-solver', label: 'Problem Solver' },
         config: form([
-            area('problem', 'The problem statement (who, what, how often)', 30),
-            area('proof', 'Your evidence it matters (interviews, observation, survey)', 40),
             video('pitch', '90-second pitch video', 90),
+            area('problem', 'The problem: who has it, what happens, how often', 20, { maxWords: 120 }),
+            file('proof', 'Optional: your proof it matters (photo, notes or survey summary)', ['image', 'pdf'], { required: false }),
+            line('reflection', 'Reflection: what did you notice that you had never noticed before?'),
         ], { checklist: [HONEST, NO_PII] }),
     },
 
-    // ─── Week 2 — Research & understand the market ───────────────────────────
+    // ─── Week 2 — Module 1: talk to users ────────────────────────────────────
     {
-        key: 'e-w2-d1', pathway: 'enterprise', week: 2, day: 1, kind: 'board', bucket: 'quality', reviewMode: 'ai', rubricKey: 'practice', estMinutes: 15, xp: 60, tokens: 5,
-        title: 'Market Lab: target customer',
-        story: 'Enter the Market Lab. Define your target customer, their use case, and the one assumption you most need to test.',
-        config: form([
-            area('customer', 'Target customer (be specific)', 15),
-            area('use_case', 'When and why they’d use a solution', 15),
-            area('assumption', 'Riskiest assumption to test', 10),
-        ]),
+        key: 'e-w2-play', pathway: 'enterprise', week: 2, day: 1, kind: 'quiz', bucket: 'skills', reviewMode: 'auto', estMinutes: 8, xp: 100, tokens: 10,
+        title: 'Interview like a detective',
+        lesson: { title: 'Customer interviews that tell the truth', minutes: 12, body: `People are polite. If you ask “Do you like my idea?”, most will say yes. Good interviews ask about real life instead:
+
+- Ask about the last time the problem happened: “When did this last happen? What did you do?”
+- Ask what they use today and what it costs them.
+- Ask for numbers: how often, how long, how much.
+- Listen more than you talk, and do not pitch your idea during the interview.
+- Write down their exact words. Never record names or phone numbers without consent.
+
+After five interviews, look for the need you heard again and again. That is your unmet need.` },
+        story: 'Before you talk to customers, practise spotting the questions that get honest answers.',
+        config: {
+            graded: true,
+            questions: [
+                { id: 'q1', prompt: 'Which question gets the most honest answer?', options: [{ id: 'a', label: 'Would you buy my app?' }, { id: 'b', label: 'When did you last have this problem, and what did you do?' }, { id: 'c', label: 'Don’t you think this is a great idea?' }] },
+                { id: 'q2', prompt: 'During an interview you should mostly…', options: [{ id: 'a', label: 'Explain your idea in detail' }, { id: 'b', label: 'Listen and ask follow-up questions' }, { id: 'c', label: 'Argue when they disagree' }] },
+                { id: 'q3', prompt: '“I would definitely pay for that” is…', options: [{ id: 'a', label: 'Weak evidence: a nice thing to say' }, { id: 'b', label: 'Proof of demand' }, { id: 'c', label: 'A guaranteed sale' }] },
+                { id: 'q4', prompt: 'Best people to interview first are…', options: [{ id: 'a', label: 'Your close friends' }, { id: 'b', label: 'People who actually have the problem' }, { id: 'c', label: 'Anyone online' }] },
+                { id: 'q5', prompt: 'What should you write down?', options: [{ id: 'a', label: 'Their name and phone number' }, { id: 'b', label: 'Their exact words about the problem' }, { id: 'c', label: 'Only the nice comments' }] },
+                { id: 'q6', prompt: 'After five interviews, the unmet need is…', options: [{ id: 'a', label: 'The pain you heard again and again' }, { id: 'b', label: 'Whatever one person said loudest' }, { id: 'c', label: 'Your original idea' }] },
+            ],
+        },
+        answerKey: { correct: { q1: 'b', q2: 'b', q3: 'a', q4: 'b', q5: 'b', q6: 'a' } },
     },
     {
-        key: 'e-w2-d2', pathway: 'enterprise', week: 2, day: 2, kind: 'board', bucket: 'quality', reviewMode: 'ai', rubricKey: 'practice', estMinutes: 20, xp: 60, tokens: 5,
-        title: 'Neutral interview script',
-        story: 'Write six neutral interview questions — no leading questions like “Would you buy my app?”. Practise with the Novi coach.',
+        key: 'e-w2-d3', pathway: 'enterprise', week: 2, day: 3, kind: 'evidence', bucket: 'evidence', reviewMode: 'ai', rubricKey: 'evidence', estMinutes: 45, xp: 200, tokens: 20,
+        title: 'Talk to three customers',
+        story: 'Talk to three people who might buy from you. Ask about the problem, not your idea. Photograph your notes (no names).',
         config: form([
-            { id: 'questions', label: 'Question', type: 'text', required: true, repeat: 6 },
-            area('practice_notes', 'What you changed after practising', 15),
-        ], { variant: 'interview_script' }),
-    },
-    {
-        key: 'e-w2-d3', pathway: 'enterprise', week: 2, day: 3, kind: 'evidence', bucket: 'evidence', reviewMode: 'ai', rubricKey: 'evidence', estMinutes: 60, xp: 120, tokens: 12,
-        title: 'Customer Discovery Quest',
-        story: 'Interview three to five consenting prospective customers. Record quotes and unmet needs — anonymised.',
-        config: form([
-            num('count', 'How many people you interviewed', 3, 20),
-            area('quotes', 'Key quotes (anonymised)', 40),
-            area('needs', 'Unmet needs you heard more than once', 20),
-            area('surprise', 'What surprised you', 10),
+            file('notes', 'A photo or PDF of your interview notes', ['image', 'pdf'], { required: true }),
+            line('heard', 'The need you heard more than once'),
         ], { checklist: [CONSENT, NO_PII] }),
     },
     {
-        key: 'e-w2-d4', pathway: 'enterprise', week: 2, day: 4, kind: 'board', bucket: 'quality', reviewMode: 'ai', rubricKey: 'practice', estMinutes: 25, xp: 70, tokens: 7,
-        title: 'Competitor Analysis Game',
-        story: 'Map three alternatives or competitors (including “doing nothing”). Compare price, access, strengths and weaknesses.',
+        key: 'e-w2-d7', pathway: 'enterprise', week: 2, day: 7, kind: 'boss', bucket: 'applied', reviewMode: 'human', rubricKey: 'boss', estMinutes: 25, xp: 750, tokens: 30, mandatory: true,
+        title: 'Boss challenge: Your problem statement',
+        story: 'Turn your interviews into one clear problem statement: who has the problem, what happens, how often and what it costs them. Back it with your interview notes.',
+        badge: { key: 'opportunity-hunter', label: 'Opportunity Hunter' },
         config: form([
-            area('c1', 'Alternative 1 — price, access, strengths, weaknesses', 20),
-            area('c2', 'Alternative 2', 20),
-            area('c3', 'Alternative 3', 20),
-            area('advantage', 'Where you could be better', 15),
-        ], { variant: 'competitor_map' }),
+            area('statement', 'Your problem statement (who, what, how often, what it costs)', 20, { maxWords: 120 }),
+            file('notes', 'Your interview notes summary (photo or PDF, no names)', ['image', 'pdf'], { required: true }),
+            line('reflection', 'Reflection: what did customers say that surprised you?'),
+        ], { checklist: [HONEST, NO_PII] }),
     },
+
+    // ─── Week 3 — Module 2: test two ideas ───────────────────────────────────
     {
-        key: 'e-w2-d5', pathway: 'enterprise', week: 2, day: 5, kind: 'scenario', bucket: 'quality', reviewMode: 'auto', estMinutes: 15, xp: 60, tokens: 5,
+        key: 'e-w2-d5', pathway: 'enterprise', week: 3, day: 1, kind: 'scenario', bucket: 'skills', reviewMode: 'auto', estMinutes: 15, xp: 100, tokens: 10,
         title: 'Price & value test (practice)',
+        lesson: { title: 'Validating an idea', minutes: 12, body: `Validation means collecting evidence that real customers want your solution enough to act. Evidence has levels:
+
+- Weak: compliments, “I would definitely buy it”, likes on a post.
+- Medium: people giving time, such as joining a waitlist or a test.
+- Strong: people giving money or a firm commitment, like a pre-order or a deposit.
+
+Test two ideas side by side when you can. Show both to the same kind of customer, watch what they choose and ask what they use today. Note the evidence that goes against you too; it saves you from building the wrong thing.
+
+This week’s game uses simulated buyers: practice only, not real validation.` },
         story: 'Practice simulation: you’re selling a ₦1,500 lunch pack near a campus. Simulated buyers react to your choices. (This is practice — it doesn’t count as real validation.)',
         config: {
             intro: 'Simulated buyers — practice only.',
@@ -153,194 +154,68 @@ export const ENTERPRISE_STAGE1: SeedMission[] = [
         answerKey: { scores: { p1a: 100, p1b: 20, p1c: 0, p2a: 100, p2b: 30, p2c: 0, p3a: 100, p3b: 20, p3c: 0 } },
     },
     {
-        key: 'e-w2-d6', pathway: 'enterprise', week: 2, day: 6, kind: 'evidence', bucket: 'evidence', reviewMode: 'ai', rubricKey: 'evidence', estMinutes: 45, xp: 100, tokens: 10,
-        title: 'Reality mission: test one assumption',
-        story: 'Test your riskiest assumption with three more people. Rate your confidence and note any evidence that contradicts you.',
+        key: 'e-w2-d6', pathway: 'enterprise', week: 3, day: 3, kind: 'evidence', bucket: 'evidence', reviewMode: 'ai', rubricKey: 'evidence', estMinutes: 45, xp: 200, tokens: 20,
+        title: 'Test two ideas',
+        story: 'Sketch two different ways to solve your problem. Show both to five people who have the problem and note which one they choose and why.',
         config: form([
-            area('assumption', 'The assumption you tested', 10),
-            area('results', 'What happened with each person (anonymised)', 30),
-            pick('confidence', 'Confidence the assumption is true now', ['Low', 'Medium', 'High']),
-            area('contradicting', 'Contradicting evidence', 10),
+            file('test', 'Your two ideas and the results (photo, screenshot or PDF)', ['image', 'pdf'], { required: true }),
+            line('winner', 'Which idea won, and the reason people gave'),
         ], { checklist: [CONSENT, NO_PII, HONEST] }),
     },
     {
-        key: 'e-w2-d7', pathway: 'enterprise', week: 2, day: 7, kind: 'boss', bucket: 'showcase', reviewMode: 'human', rubricKey: 'boss', estMinutes: 30, xp: 750, tokens: 30,
-        title: 'Boss challenge: Market Evidence',
-        story: 'Present your customer segment, the alternatives they use and five evidence points that show demand.',
+        key: 'e-w3-show', pathway: 'enterprise', week: 3, day: 7, kind: 'boss', bucket: 'applied', reviewMode: 'human', rubricKey: 'boss', estMinutes: 30, xp: 1000, tokens: 40, mandatory: true,
+        title: 'Boss challenge: Competition map',
+        story: 'Map who else solves this problem today (businesses, informal options, doing nothing) and show where your idea is different.',
         badge: { key: 'market-researcher', label: 'Market Researcher' },
         config: form([
-            area('segment', 'Customer segment', 20),
-            area('alternatives', 'Alternatives they use today', 20),
-            { id: 'evidence', label: 'Evidence point', type: 'textarea', required: true, minWords: 8, repeat: 5 },
-            video('pitch', 'Optional: 2-minute presentation video', 120, { required: false }),
-        ], { checklist: [HONEST, NO_PII] }),
-    },
-
-    // ─── Week 3 — Ideate, build & validate ───────────────────────────────────
-    {
-        key: 'e-w3-d1', pathway: 'enterprise', week: 3, day: 1, kind: 'board', bucket: 'quality', reviewMode: 'ai', rubricKey: 'practice', estMinutes: 20, xp: 70, tokens: 7,
-        title: 'Innovation Studio: five solutions',
-        story: 'Draw from the creativity card deck to generate five possible solutions. Pick one using desirability and feasibility criteria.',
-        config: form([
-            { id: 'ideas', label: 'Solution idea', type: 'text', required: true, repeat: 5 },
-            text('chosen', 'The one you chose'),
-            area('criteria', 'Why — desirability (do people want it?) and feasibility (can you build it?)', 25),
-        ]),
-    },
-    {
-        key: 'e-w3-d2', pathway: 'enterprise', week: 3, day: 2, kind: 'canvas', bucket: 'quality', reviewMode: 'ai', rubricKey: 'practice', estMinutes: 20, xp: 70, tokens: 7,
-        title: 'Value proposition canvas',
-        story: 'Create a one-page value proposition: customer, problem, solution, benefit and key difference.',
-        config: form([
-            area('customer', 'Customer', 8), area('problem', 'Problem', 10), area('solution', 'Solution', 10),
-            area('benefit', 'Main benefit', 8), area('difference', 'Key difference from alternatives', 10),
-        ], { variant: 'value_proposition' }),
-    },
-    {
-        key: 'e-w3-d3', pathway: 'enterprise', week: 3, day: 3, kind: 'evidence', bucket: 'evidence', reviewMode: 'ai', rubricKey: 'evidence', estMinutes: 40, xp: 100, tokens: 10,
-        title: 'Prototype Challenge',
-        story: 'Sketch a paper or clickable prototype (product, service or demo video). Share it with a peer for feedback.',
-        config: form([
-            file('prototype', 'Prototype photo/screens/PDF', ['image', 'pdf', 'video'], { required: false }),
-            link('prototype_link', 'Or a link (Figma, video, etc.)', { required: false }),
-            area('description', 'What the prototype shows', 20),
-            area('peer_feedback', 'Peer feedback you received', 15),
+            file('map', 'Your competition table or map (photo or PDF)', ['image', 'pdf'], { required: true }),
+            area('edge', 'Why a customer would choose you instead', 15, { maxWords: 120 }),
+            line('reflection', 'Reflection: which competitor taught you the most?'),
         ], { checklist: [HONEST] }),
     },
-    {
-        key: 'e-w3-d4', pathway: 'enterprise', week: 3, day: 4, kind: 'evidence', bucket: 'evidence', reviewMode: 'ai', rubricKey: 'evidence', estMinutes: 60, xp: 120, tokens: 12,
-        title: 'Validation Quest: three user tests',
-        story: 'Run three structured user tests with consent. Record what users DO, not only what they say.',
-        config: form([
-            num('participants', 'Number of participants', 3, 30),
-            area('observations', 'Observed behaviour (where they got stuck, what they did)', 40),
-            area('quotes', 'What they said (anonymised)', 15),
-            area('issues', 'Top issues found', 15),
-        ], { checklist: [CONSENT, NO_PII] }),
-    },
-    {
-        key: 'e-w3-d5', pathway: 'enterprise', week: 3, day: 5, kind: 'reflection', bucket: 'reflection', reviewMode: 'ai', rubricKey: 'practice', estMinutes: 30, xp: 80, tokens: 8,
-        title: 'Revise & retest',
-        story: 'Revise your prototype from the test findings. Define a success metric (e.g. task completed in under 2 minutes) and retest with two people.',
-        config: form([
-            area('changes', 'What you changed and why', 25),
-            text('metric', 'Success metric'),
-            area('retest', 'Retest result with 2 people', 15),
-            file('revised', 'Revised prototype (optional)', ['image', 'pdf'], { required: false }),
-        ], { checklist: [CONSENT, NO_PII] }),
-    },
-    {
-        key: 'e-w3-d6', pathway: 'enterprise', week: 3, day: 6, kind: 'canvas', bucket: 'quality', reviewMode: 'ai', rubricKey: 'practice', estMinutes: 30, xp: 80, tokens: 8,
-        title: 'Business canvas basics',
-        story: 'Estimate basic costs, price assumptions and delivery steps on a simple business canvas.',
-        config: form([
-            area('costs', 'Main costs (with ₦ estimates)', 15),
-            area('price', 'Price and why', 10),
-            area('delivery', 'How it gets to the customer (steps)', 15),
-            area('channels', 'How customers will find you', 10),
-        ], { variant: 'business_canvas' }),
-    },
-    {
-        key: 'e-w3-d7', pathway: 'enterprise', week: 3, day: 7, kind: 'boss', bucket: 'showcase', reviewMode: 'human', rubricKey: 'boss', estMinutes: 30, xp: 1000, tokens: 40,
-        title: 'Boss challenge: Innovation Studio demo',
-        story: 'Demo your prototype, share your test findings and the one major revision you made.',
-        badge: { key: 'innovator', label: 'Innovator' },
-        config: form([
-            video('demo', 'Prototype demo video (up to 2 minutes)', 120),
-            area('findings', 'Test findings', 30),
-            area('revision', 'The major revision and its effect', 25),
-        ], { checklist: [HONEST, NO_PII] }),
-    },
 
-    // ─── Week 4 — Refine, pitch & get ready ──────────────────────────────────
+    // ─── Week 4 — Module 2: validate one ─────────────────────────────────────
     {
-        key: 'e-w4-d1', pathway: 'enterprise', week: 4, day: 1, kind: 'canvas', bucket: 'quality', reviewMode: 'ai', rubricKey: 'practice', estMinutes: 30, xp: 80, tokens: 8,
-        title: 'Lean business model',
-        story: 'Build a lean model: customer, value, channels, costs, revenue and risks.',
-        config: form([
-            area('customer', 'Customer', 8), area('value', 'Value', 10), area('channels', 'Channels', 8),
-            area('costs', 'Costs', 10), area('revenue', 'Revenue', 10), area('risks', 'Risks', 10),
-        ], { variant: 'lean_canvas' }),
-    },
-    {
-        key: 'e-w4-d2', pathway: 'enterprise', week: 4, day: 2, kind: 'scenario', bucket: 'quality', reviewMode: 'auto', estMinutes: 15, xp: 70, tokens: 7,
-        title: 'Startup Decision Lab',
-        story: 'Make ethical choices about pricing, quality and promises in a simulated startup.',
+        key: 'e-w4-play', pathway: 'enterprise', week: 4, day: 1, kind: 'sort', bucket: 'skills', reviewMode: 'auto', estMinutes: 8, xp: 100, tokens: 10,
+        title: 'Evidence lab: strong or weak?',
+        lesson: { title: 'Pivot or persevere', minutes: 10, body: `After testing, founders make one of three calls:
+
+- Persevere: the evidence is strong, keep going and test the next risk.
+- Pivot: keep what you learned about the customer but change the solution, the customer group or the price.
+- Stop: the problem is not painful enough to build a business on.
+
+Base the call on strong evidence (money, commitments, repeat use), not on how much you like the idea. A pivot is not failure; it is the evidence doing its job.` },
+        story: 'Sort what you might hear while validating: is it strong evidence of demand or weak evidence?',
         config: {
-            intro: 'You run a small skincare brand. Choose wisely.',
-            start: 's1',
-            nodes: [
-                { id: 's1', text: 'A supplier offers cheaper ingredients that aren’t certified safe.', choices: [
-                    { id: 's1a', label: 'Decline and keep certified ingredients, even with a lower margin.', next: 's2' },
-                    { id: 's1b', label: 'Switch quietly to boost profit.', next: 's2' },
-                    { id: 's1c', label: 'Switch but add “natural” to the label.', next: 's2' },
-                ] },
-                { id: 's2', text: 'An influencer offers to post “I lost 10kg using this cream” for a fee.', choices: [
-                    { id: 's2a', label: 'Refuse — the claim is false and misleading.', next: 's3' },
-                    { id: 's2b', label: 'Accept — everyone does it.', next: 's3' },
-                    { id: 's2c', label: 'Accept but ask for smaller claims.', next: 's3' },
-                ] },
-                { id: 's3', text: 'A customer reports a skin reaction.', choices: [
-                    { id: 's3a', label: 'Apologise, refund, advise seeing a doctor, and review the batch.' },
-                    { id: 's3b', label: 'Block the customer.' },
-                    { id: 's3c', label: 'Offer a discount if they delete the review.' },
-                ] },
+            prompt: 'Drag each one into the right group.',
+            bins: [{ id: 'strong', label: 'Strong evidence' }, { id: 'weak', label: 'Weak evidence' }],
+            items: [
+                { id: 'i1', label: '12 people paid a ₦500 deposit' }, { id: 'i2', label: 'My friends said it’s a great idea' },
+                { id: 'i3', label: '30 people joined the waitlist and 8 came back to ask when it launches' }, { id: 'i4', label: 'A post got 200 likes' },
+                { id: 'i5', label: 'A shop agreed in writing to stock 20 units' }, { id: 'i6', label: 'Someone said “I would definitely buy it”' },
+                { id: 'i7', label: '5 testers used the prototype again the next day without being asked' }, { id: 'i8', label: 'My mum loves it' },
             ],
         },
-        answerKey: { scores: { s1a: 100, s1b: 0, s1c: 0, s2a: 100, s2b: 0, s2c: 20, s3a: 100, s3b: 0, s3c: 10 } },
+        answerKey: { correct: { i1: 'strong', i2: 'weak', i3: 'strong', i4: 'weak', i5: 'strong', i6: 'weak', i7: 'strong', i8: 'weak' } },
     },
     {
-        key: 'e-w4-d3', pathway: 'enterprise', week: 4, day: 3, kind: 'evidence', bucket: 'evidence', reviewMode: 'ai', rubricKey: 'evidence', estMinutes: 60, xp: 120, tokens: 12,
-        title: 'Low-cost demand test',
-        story: 'Run a low-cost demand test: a waitlist, pre-orders or customer commitments. Never misrepresent sales.',
+        key: 'e-w4-d3', pathway: 'enterprise', week: 4, day: 3, kind: 'evidence', bucket: 'evidence', reviewMode: 'ai', rubricKey: 'evidence', estMinutes: 45, xp: 200, tokens: 20,
+        title: 'Run a demand test',
+        story: 'Get real interest: a waitlist, pre-orders or a sign-up form. Never fake the numbers.',
         config: form([
-            pick('test', 'Test type', ['Waitlist', 'Pre-orders', 'Letters of intent', 'Other']),
-            num('reached', 'People reached', 1, 1000000),
-            num('committed', 'People who signed up / committed', 0, 1000000),
-            area('details', 'How you ran it and what it shows', 25),
-            link('proof', 'Link to waitlist/form (optional)', { required: false }),
+            file('proof', 'A screenshot of your waitlist, form or orders', ['image', 'pdf'], { required: true }),
+            line('result', 'How many people you reached and how many signed up'),
         ], { checklist: [HONEST, NO_PII] }),
     },
     {
-        key: 'e-w4-d4', pathway: 'enterprise', week: 4, day: 4, kind: 'board', bucket: 'quality', reviewMode: 'ai', rubricKey: 'practice', estMinutes: 25, xp: 80, tokens: 8,
-        title: 'Unit economics calculator',
-        story: 'Calculate simple unit economics from transparent assumptions. Label anything you haven’t verified as an estimate.',
-        config: form([
-            num('price', 'Price per unit (₦)', 0), num('cost', 'Cost per unit (₦)', 0),
-            num('units', 'Expected units per month', 0),
-            area('assumptions', 'Your assumptions — mark unverified ones as estimates', 20),
-        ], { variant: 'unit_economics' }),
-    },
-    {
-        key: 'e-w4-d5', pathway: 'enterprise', week: 4, day: 5, kind: 'live_event', bucket: 'teamwork', reviewMode: 'ai', rubricKey: 'practice', estMinutes: 45, xp: 80, tokens: 8,
-        title: 'Founder Marketplace demo hall',
-        story: 'Join the Founder Marketplace. Demonstrate your prototype and collect feedback from mentors and peers.',
-        config: form([
-            area('feedback', 'Feedback you received (no names)', 25),
-            area('given', 'Feedback you gave another founder', 15),
-            area('action', 'One change you’ll make', 10),
-        ], { checklist: [NO_PII] }),
-    },
-    {
-        key: 'e-w4-d6', pathway: 'enterprise', week: 4, day: 6, kind: 'video', bucket: 'evidence', reviewMode: 'ai', rubricKey: 'evidence', estMinutes: 40, xp: 100, tokens: 10,
-        title: 'Problem–solution pitch',
-        story: 'Record a 2-minute pitch: “My solution, my market, my impact”. Summarise your evidence and next test.',
-        config: form([
-            video('pitch', '2-minute pitch video', 120),
-            area('evidence', 'Evidence summary', 30),
-            area('next_test', 'Your next test', 10),
-        ]),
-    },
-    {
-        key: 'e-w4-d7', pathway: 'enterprise', week: 4, day: 7, kind: 'boss', bucket: 'showcase', reviewMode: 'human', rubricKey: 'showcase', estMinutes: 40, xp: 1500, tokens: 60,
-        title: 'Innovation Showcase (Stage 1 finale)',
-        story: 'Submit your Stage 1 evidence bundle and deliver your problem–solution pitch. Judges score it and you receive your readiness score.',
+        key: 'e-w4-d7', pathway: 'enterprise', week: 4, day: 7, kind: 'boss', bucket: 'applied', reviewMode: 'human', rubricKey: 'showcase', estMinutes: 30, xp: 1500, tokens: 60, mandatory: true,
+        title: 'Stage 1 finale: Validation report',
+        story: 'Bring your Stage 1 evidence together: the problem, what customers told you, the two ideas you tested, your demand test and your decision to persevere or pivot. Judges score it, and your Stage 1 certificate unlocks when you pass.',
         badge: { key: 'enterprise-stage1', label: 'Enterprise Stage 1 Complete' },
         config: form([
-            video('pitch', 'Final 2-minute pitch', 120),
-            file('deck', 'Pitch deck or one-pager (PDF)', ['pdf'], { required: true }),
-            area('evidence', 'Evidence bundle summary: problem, customers, tests, demand', 80),
-            area('next', 'What you’ll build in Stage 2', 30),
+            file('report', 'Your validation report (PDF, 1–3 pages)', ['pdf'], { required: true }),
+            area('decision', 'Your pivot-or-persevere decision and the evidence behind it', 25, { maxWords: 200 }),
+            line('reflection', 'Reflection: what would you test first if you started again?'),
         ], { checklist: [HONEST, NO_PII] }),
     },
 ]

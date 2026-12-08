@@ -7,7 +7,9 @@ import { NIGERIAN_STATES } from '@/lib/competitions/config'
 import type { User } from '@/lib/types'
 import { aiReview } from './ai-review'
 import { autoGrade, formToText, isFormKind, quizInsights, validateForm } from './grading'
-import { stageFinale, stageScores } from './progress'
+import { isMandatory, missionScore, stageFinale, stageScores, starsFor } from './progress'
+import { blueprintWrite, selectWithBlueprint } from './columns'
+import { HOSTS, districtOf } from './districts'
 import { semesterClock, stageOfWeek, unlockAt } from './schedule'
 import { WORLD_CONTENT } from './content'
 import { MISSION_TIPS } from './content/tips'
@@ -15,7 +17,7 @@ import { QUIZ_PROFILES } from './content/profiles'
 import { CONTENT_TTL_MS, invalidateWorldCache, ttl } from './cache'
 import { notifyWorld } from './notify'
 import {
-    DEFAULT_PASS_MARK, MAX_ATTEMPTS, worldLevel,
+    DEFAULT_PASS_MARK, MAX_ATTEMPTS, criterionOf, slotOfDay, worldLevel, type MissionLesson,
     type AttemptPayload, type AttemptStatus, type AttemptView, type CompetitionDetail, type CompetitionSummary,
     type FormConfig, type InstitutionLeagueEntry, type InstitutionView, type MissionConfig, type MissionKind, type MissionStatus,
     type MissionView, type Pathway, type QuizConfig, type PathwayView, type ProgressView, type ReviewMode, type RubricView, type ScoreBucket,
@@ -48,6 +50,8 @@ interface MissionRow
     kind: MissionKind; config: MissionConfig; est_minutes: number; xp: number; tokens: number; bucket: ScoreBucket
     review_mode: ReviewMode; rubric_key: string | null; max_attempts: number; badge: { key: string; label: string } | null
     competition_id: string
+    /** Blueprint columns (undefined until the migration runs). */
+    mandatory?: boolean; lesson?: MissionLesson | null
 }
 interface AttemptRow
 {
@@ -137,9 +141,9 @@ export function loadMissionRows(competitionId: string): Promise<MissionRow[]>
 {
     return ttl(`missions:${competitionId}`, CONTENT_TTL_MS, async () =>
     {
-        const { data, error } = await createServiceClient().from('competition_missions').select(MISSION_COLUMNS)
+        const { data, error } = await selectWithBlueprint<MissionRow[]>(MISSION_COLUMNS, (cols) => createServiceClient().from('competition_missions').select(cols)
             .eq('competition_id', competitionId).eq('verification', 'activity').eq('is_active', true)
-            .order('week').order('day')
+            .order('week').order('day') as unknown as PromiseLike<{ data: MissionRow[] | null; error: { code?: string; message?: string } | null }>)
         if (error) throw error
         return (data ?? []) as MissionRow[]
     })
@@ -378,6 +382,7 @@ export const buildMissionViews = cache(async (competitionId: string, seasonStart
         const status: MissionStatus = st ?? (timeLocked || stageLocked ? 'locked' : 'available')
         const last = [...mine].sort((a, b) => b.attempt_no - a.attempt_no)[0]
         const config = clientConfig(m)
+        const district = districtOf(m)
         return {
             id: m.id, key: m.key, pathway: m.pathway, stage: m.stage, week: m.week, day: m.day, title: m.title, story: m.story,
             kind: m.kind, config, estMinutes: m.est_minutes, xp: m.xp, tokens: m.tokens, bucket: m.bucket,
@@ -385,6 +390,8 @@ export const buildMissionViews = cache(async (competitionId: string, seasonStart
             unlocksAt: (opensAt ?? new Date(0)).toISOString(), attemptsUsed: mine.length, maxAttempts: m.max_attempts || MAX_ATTEMPTS,
             lastAttempt: last ? toAttemptView(last, config) : null, badge: m.badge ?? null,
             tips: MISSION_TIPS[m.key] ?? [],
+            slot: slotOfDay(m.day), stars: starsFor(missionScore(m, mine)), district, host: HOSTS[district],
+            mandatory: isMandatory(m), criterion: criterionOf(m.bucket), lesson: m.lesson ?? null,
         }
     })
     return { views, missions: allMissions, attempts }
@@ -627,8 +634,10 @@ export async function getProgress(slug: string, profile: User): Promise<Result<{
     ])
     const xp = ((xpRows ?? []) as { amount: number }[]).reduce((s, r) => s + r.amount, 0)
     const tokens = ((tokRows ?? []) as { amount: number }[]).reduce((s, r) => s + r.amount, 0)
-    const { count } = await db.from('competition_scores').select('user_id', { count: 'exact', head: true })
-        .eq('competition_id', c.id).eq('pathway', me.pathway).gt('xp', xp)
+    const [{ count }, streak] = await Promise.all([
+        db.from('competition_scores').select('user_id', { count: 'exact', head: true }).eq('competition_id', c.id).eq('pathway', me.pathway).gt('xp', xp),
+        import('./drops').then((d) => d.playerStreak(c.id, profile.id)).catch(() => 0),
+    ])
     return {
         ok: true,
         progress: {
@@ -636,6 +645,7 @@ export async function getProgress(slug: string, profile: User): Promise<Result<{
             stages: stageScores(missions, attempts),
             badges: ((badges ?? []) as { badge_key: string; label: string; icon: string | null; awarded_at: string }[])
                 .map((b) => ({ key: b.badge_key.replace(`world:${c.slug}:`, ''), label: b.label, icon: b.icon, awardedAt: b.awarded_at })),
+            streak,
         },
     }
 }
@@ -802,17 +812,23 @@ export async function institutionLeague(slug: string, profile: User, pathway?: s
 
 // ─── Admin: content + review ─────────────────────────────────────────────────
 
-/** Loads authored content (lib/world/content) into the DB. overwrite=false only adds missing missions. */
-export async function syncContent(slug: string, profile: User, overwrite = false): Promise<Result<{ inserted: number; updated: number }>>
+/**
+ * Loads authored content (lib/world/content) into the DB. overwrite=false only adds missing missions.
+ * retire=true also switches off (is_active=false, never deletes) missions in the weeks the code content
+ * covers whose key is no longer in it — e.g. the old 7-a-week missions after the 3-quest change. Weeks
+ * the content doesn't cover (written in the admin editor) are never touched.
+ */
+export async function syncContent(slug: string, profile: User, overwrite = false, retire = false): Promise<Result<{ inserted: number; updated: number; retired: number }>>
 {
     if (!isAdmin(profile)) return fail('Unauthorized')
     const c = await loadCompetition(slug)
     const content = WORLD_CONTENT[slug]
     if (!c || c.format !== 'world' || !content) return fail(NOT_FOUND)
     const db = createServiceClient()
-    const { data: existing } = await db.from('competition_missions').select('id, key').eq('competition_id', c.id)
-    const byKey = new Map(((existing ?? []) as { id: string; key: string }[]).map((m) => [m.key, m.id]))
-    let inserted = 0, updated = 0
+    const { data: existing } = await db.from('competition_missions').select('id, key, week, is_active').eq('competition_id', c.id)
+    const rows = (existing ?? []) as { id: string; key: string; week: number | null; is_active: boolean }[]
+    const byKey = new Map(rows.map((m) => [m.key, m.id]))
+    let inserted = 0, updated = 0, retired = 0
 
     for (const s of content)
     {
@@ -822,17 +838,18 @@ export async function syncContent(slug: string, profile: User, overwrite = false
             is_active: true, sort_order: s.week * 10 + s.day, pathway: s.pathway, stage: stageOfWeek(s.week), week: s.week, day: s.day,
             kind: s.kind, config: s.config, story: s.story, est_minutes: s.estMinutes, tokens: s.tokens, bucket: s.bucket,
             review_mode: s.reviewMode, rubric_key: s.rubricKey ?? null, max_attempts: MAX_ATTEMPTS, badge: s.badge ?? null,
+            mandatory: s.mandatory ?? s.day === 7, lesson: s.lesson ?? null,
         }
         let id = byKey.get(s.key)
         if (id && !overwrite) continue
         if (id)
         {
-            const { error } = await db.from('competition_missions').update(row).eq('id', id)
+            const { error } = await db.from('competition_missions').update(blueprintWrite(row)).eq('id', id)
             if (error) return fail(`Could not update ${s.key}: ${error.message}`)
             updated++
         } else
         {
-            const { data, error } = await db.from('competition_missions').insert(row).select('id').single()
+            const { data, error } = await db.from('competition_missions').insert(blueprintWrite(row)).select('id').single()
             if (error || !data) return fail(`Could not insert ${s.key}: ${error?.message}`)
             id = data.id; inserted++
         }
@@ -842,8 +859,20 @@ export async function syncContent(slug: string, profile: User, overwrite = false
             if (error) return fail(`Could not save the answer key for ${s.key}.`)
         }
     }
+    if (retire)
+    {
+        const keys = new Set(content.map((s) => s.key))
+        const weeks = new Set(content.map((s) => s.week))
+        const stale = rows.filter((m) => m.is_active && m.week !== null && weeks.has(m.week) && !keys.has(m.key)).map((m) => m.id)
+        if (stale.length)
+        {
+            const { error } = await db.from('competition_missions').update({ is_active: false }).in('id', stale)
+            if (error) return fail(`Could not switch off old missions: ${error.message}`)
+            retired = stale.length
+        }
+    }
     invalidateWorldCache()
-    return { ok: true, inserted, updated }
+    return { ok: true, inserted, updated, retired }
 }
 
 export interface ReviewQueueItem

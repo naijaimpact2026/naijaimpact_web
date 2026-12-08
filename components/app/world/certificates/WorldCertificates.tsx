@@ -15,7 +15,7 @@ export default function WorldCertificates({ slug, view, color, pathwayName }: { 
             <section className="hw-rise rounded-3xl border border-dashed border-border bg-card p-10 text-center">
                 <Award className="mx-auto h-9 w-9 text-muted-foreground" />
                 <h1 className="mt-3 text-lg font-bold text-foreground">Certificates are switching on soon</h1>
-                <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">Finish a stage with 60+ and pass its finale to earn a verified certificate.</p>
+                <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">Score 60 or more on a stage and pass all its Sunday Shows to earn a verified certificate.</p>
             </section>
         )
 
@@ -118,7 +118,7 @@ function NextStage({ next, color, first, slug }: { next: NonNullable<MyCertifica
             </div>
             <ul className="mt-4 space-y-2 text-sm">
                 <Req done={scoreOk}>Stage score of {next.passMark} or more</Req>
-                <Req done={next.finalePassed}>Pass the Week {next.finaleWeek} finale (judged)</Req>
+                <Req done={next.mandatoryDone >= next.mandatoryTotal}>Pass every Sunday Show ({next.mandatoryDone}/{next.mandatoryTotal}), including the Week {next.finaleWeek} finale</Req>
             </ul>
             <a href={`/app/competitions/${slug}`} className="mt-4 inline-flex text-xs font-bold hover:underline" style={{ color }}>Keep going with today’s quest →</a>
         </section>

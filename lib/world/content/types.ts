@@ -1,4 +1,4 @@
-import type { FieldDef, FormConfig, MissionKind, Pathway, QuizConfig, ReviewMode, ScenarioConfig, ScoreBucket, SortConfig } from '../types'
+import type { FieldDef, FormConfig, MissionKind, MissionLesson, Pathway, QuizConfig, ReviewMode, ScenarioConfig, ScoreBucket, SortConfig } from '../types'
 
 /** One mission as authored. `answerKey` is stored server-only (competition_mission_keys). */
 export interface SeedMission
@@ -20,12 +20,18 @@ export interface SeedMission
     estMinutes: number
     /** Awarded when this mission passes (weekly boss / stage showcase). */
     badge?: { key: string; label: string }
+    /** Must pass for the stage to pass (defaults to true for the Sunday Show). */
+    mandatory?: boolean
+    /** Micro-lesson shown before the activity. */
+    lesson?: MissionLesson
 }
 
 // ─── Small authoring helpers ─────────────────────────────────────────────────
 
 export const text = (id: string, label: string, o: Partial<FieldDef> = {}): FieldDef => ({ id, label, type: 'text', required: true, ...o })
 export const area = (id: string, label: string, minWords = 20, o: Partial<FieldDef> = {}): FieldDef => ({ id, label, type: 'textarea', required: true, minWords, maxWords: 600, ...o })
+/** One short line (up to ~50 words, no minimum): the "+ 1 line" of a Do quest. */
+export const line = (id: string, label: string, o: Partial<FieldDef> = {}): FieldDef => ({ id, label, type: 'textarea', required: true, maxWords: 50, hint: 'One or two sentences is enough.', ...o })
 export const num = (id: string, label: string, min = 0, max = 100000000, o: Partial<FieldDef> = {}): FieldDef => ({ id, label, type: 'number', required: true, min, max, ...o })
 export const pick = (id: string, label: string, options: string[], o: Partial<FieldDef> = {}): FieldDef =>
     ({ id, label, type: 'select', required: true, options: options.map((l, i) => ({ id: `o${i + 1}`, label: l })), ...o })
