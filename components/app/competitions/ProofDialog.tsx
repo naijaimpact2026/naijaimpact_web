@@ -6,7 +6,7 @@ import { FileUp, Loader2, X } from 'lucide-react'
 import { toast } from '@/components/toast'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { createProofUpload, submitProof } from '@/lib/actions/competitions'
-import { PROOF_CONTENT_TYPES, PROOF_MAX_BYTES, type MissionView } from '@/lib/competitions/config'
+import { PROOF_CONTENT_TYPES, proofMaxBytes, type MissionView } from '@/lib/competitions/config'
 
 interface Props
 {
@@ -27,8 +27,8 @@ export default function ProofDialog({ mission, open, onOpenChange }: Props)
     function pickFile(f: File | null)
     {
         if (!f) return setFile(null)
-        if (!(PROOF_CONTENT_TYPES as readonly string[]).includes(f.type)) { toast.error('Upload a JPG, PNG, WebP or PDF.'); return }
-        if (f.size > PROOF_MAX_BYTES) { toast.error('Files must be 10 MB or smaller.'); return }
+        if (!(PROOF_CONTENT_TYPES as readonly string[]).includes(f.type)) { toast.error('Upload a JPG, PNG, WebP, PDF or a video (MP4, MOV, WebM).'); return }
+        if (f.size > proofMaxBytes(f.type)) { toast.error(f.type.startsWith('video/') ? 'Videos must be 50 MB or smaller.' : 'Files must be 10 MB or smaller.'); return }
         setFile(f)
     }
 
