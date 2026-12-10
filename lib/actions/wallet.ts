@@ -103,20 +103,23 @@ export async function sendFunds(
   return { success: true, data: { newBalance: r.newBalance } }
 }
 
-/** Request a bank withdrawal: PIN, then hold the amount pending a manual payout. */
+/**
+ * Request a bank withdrawal: PIN, hold the amount, then pay it automatically
+ * or queue it for an admin. The server resolves the account holder's name
+ * from the bank code itself.
+ */
 export async function requestWithdrawal(
-  bankName: string,
+  bankCode: string,
   accountNumber: string,
-  accountName: string,
   amountNGN: number,
   pin: string
-): Promise<ActionResult> {
+): Promise<ActionResult<{ status: 'pending' | 'processing' | 'success' }>> {
   const { profile } = await signedIn()
-  const r = await wallet.requestWithdrawal(profile, { bankName, accountNumber, accountName, amount: amountNGN, pin })
+  const r = await wallet.requestWithdrawal(profile, { bankCode, accountNumber, amount: amountNGN, pin })
   if (!r.ok) return { success: false, error: r.error }
 
   refreshWallet()
-  return { success: true }
+  return { success: true, data: { status: r.status } }
 }
 
 /** Set or update the wallet PIN for the current user. */

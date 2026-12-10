@@ -459,8 +459,12 @@ export default function NotificationItem({
         notification.actor?.username ??
         null
 
-    // Server-written notifications (Campus Competition) carry their own words.
-    const ownText = notification.type === 'competition'
+    // Server-written notifications (Campus Competition, group-chat invites, wallet) carry their own words.
+    const ownText =
+        notification.type === 'competition' ||
+        notification.type === 'chat_message' ||
+        notification.type === 'wallet_withdrawal' ||
+        notification.type === 'wallet_deposit'
     const headline = ownText && notification.title ? notification.title : label
     const actionText = ownText && notification.body ? notification.body : getText(actorName)
 
@@ -605,11 +609,13 @@ export default function NotificationItem({
                 }
 
             // ─── Chat ─────────────────────────────────────────────────
-            case 'chat_message':
+            case 'chat_message': {
+                const url = typeof notification.data?.url === 'string' ? notification.data.url : null
                 return {
-                    href: '/app/messages',
-                    label: 'View Message',
+                    href: url && url.startsWith('/app/chat') ? url : '/app/chat',
+                    label: 'Open Chat',
                 }
+            }
 
             // ─── Platform/system notifications ────────────────────────
             // These don't point to a specific entity, so take the user

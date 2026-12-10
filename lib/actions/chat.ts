@@ -4,6 +4,43 @@ import { StreamClient } from '@stream-io/node-sdk'
 import { StreamChat } from 'stream-chat'
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentUser } from '@/lib/supabase/auth'
+import { createServiceClient } from '@/lib/supabase/service'
+
+/**
+ * Tell people they were added to a group chat (bell + push via the
+ * notifications trigger). Best-effort: never throws, never blocks the action.
+ * The Stream channel id isn't a UUID, so it lives in data, not reference_id.
+ */
+async function notifyAddedToGroup(
+  recipientIds: string[],
+  actorId: string,
+  actorName: string,
+  channelId: string,
+  groupName: string | null
+) {
+  const recipients = recipientIds.filter((id) => id && id !== actorId)
+  if (recipients.length === 0) return
+  const group = groupName?.trim() || 'a group chat'
+  const url = `/app/chat/${channelId}`
+  try {
+    const { error } = await createServiceClient().from('notifications').insert(
+      recipients.map((userId) => ({
+        user_id: userId,
+        actor_id: actorId,
+        type: 'chat_message',
+        category: 'socials',
+        title: `Added to ${group}`.slice(0, 120),
+        body: `${actorName} added you to ${group}.`.slice(0, 300),
+        data: { url, kind: 'group_invite', channel_id: channelId },
+        reference_type: 'chat',
+        read: false,
+      }))
+    )
+    if (error) console.error('group chat notification failed:', error.message)
+  } catch (err) {
+    console.error('group chat notification failed:', err)
+  }
+}
 
 function getStreamServerClient(): StreamChat {
   const apiKey = process.env.STREAM_API_KEY || process.env.NEXT_PUBLIC_STREAM_KEY!
@@ -250,6 +287,12 @@ export async function createGroupChat(name: string, memberIds: string[]) {
     },
   })
 
+  const creatorName =
+    memberProfiles?.find((m) => m.id === currentUserId)?.display_name ||
+    profile?.display_name ||
+    'Someone'
+  await notifyAddedToGroup(memberIds, currentUserId, creatorName, channelId, name)
+
   return { channelId }
 }
 
@@ -320,6 +363,15 @@ export async function addMembersToGroupChat(channelId: string, memberIds: string
     text: `${currentDisplayName} added ${names} to the group`,
     user_id: currentUserId,
   })
+
+  let groupName: string | null = null
+  try {
+    const state = await channel.query()
+    groupName = ((state.channel as any)?.name as string | undefined) ?? null
+  } catch {
+    // name is cosmetic; notify anyway
+  }
+  await notifyAddedToGroup(memberIds, currentUserId, currentDisplayName, channelId, groupName)
 
   return { success: true }
 }

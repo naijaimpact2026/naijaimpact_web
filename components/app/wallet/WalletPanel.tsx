@@ -72,6 +72,7 @@ const isCredit = (type: string) => CREDIT_TYPES.has(type)
 const STATUS_TONE: Record<string, string> = {
     success: 'text-emerald-600 dark:text-emerald-400',
     pending: 'text-amber-600 dark:text-amber-400',
+    processing: 'text-amber-600 dark:text-amber-400',
 }
 
 const COMING_SOON = [
