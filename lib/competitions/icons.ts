@@ -6,6 +6,7 @@ import
     Clapperboard,
     Flag,
     GraduationCap,
+    Hammer,
     HandCoins,
     Radio,
     Rocket,
@@ -33,6 +34,7 @@ export const COMPETITION_ICONS: Record<string, LucideIcon> = {
     truck: Truck,
     radio: Radio,
     building: Building2,
+    hammer: Hammer,
 }
 
 export function competitionIcon(key: string | null | undefined): LucideIcon

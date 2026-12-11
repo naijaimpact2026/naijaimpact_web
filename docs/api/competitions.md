@@ -216,6 +216,22 @@ A stage is passed with a stage score of 60+ **and** its finale passed (the last 
 
 ---
 
+## Simple competitions (Marketplace, Artisan, …)
+
+These run on missions instead of weekly quests. `GET /competitions` lists them with `format: "classic"`; everything else lives under `/competitions/:slug/classic`:
+
+- `GET /classic`: zones (buildings), missions with my `progress` / `completed` / `submission`, my XP, level and rank, the top 50, and `joinOptions`.
+- `POST /classic/join` with `{ state, category, avatar: { character } }`. For the Artisan Competition `category` is the trade and is required (`joinOptions.categories.options`). `PATCH /classic/me` changes them.
+- Missions by `verification`:
+  - `auto`: completed from real activity (artisan profile, quotes, escrow-paid jobs for different customers, reviews). When `progress >= target`, `POST /classic/missions/:id/claim`.
+  - `checkin`: `POST /classic/missions/:id/checkin` (e.g. after reading the guide).
+  - `proof`: `POST /classic/missions/:id/upload-url` then PUT the file, then `POST /classic/missions/:id/proof` with `{ key }` or `{ link }`. An admin approves it and the XP arrives.
+- `GET /classic/leaderboard?group=overall|state|category&value=Lagos|Plumbing`.
+
+**Artisan Competition** (`slug: artisan`): Season 1 runs 15 Dec 2026 to 15 Mar 2027. Only escrow-paid, completed jobs of ₦2,000+ count, one per customer.
+
+---
+
 ## Notifications
 Campus events arrive as rows in `notifications` with `type: "competition"` (push via the existing OneSignal trigger):
 - daily "Today's quest" at 07:00 Lagos (Sunday: "Boss challenge is live"): `data.kind: "world_quest"`, `reference_id` = mission id

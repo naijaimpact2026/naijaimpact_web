@@ -54,6 +54,10 @@ const STYLE_BY_KEY: Record<string, LandmarkStyle> = {
     enterprise_hub: 'market',
     competition_arena: 'arena',
     rewards_exchange: 'trophy',
+    // Artisan Competition
+    artisan_workshop: 'market',
+    artisan_academy: 'academy',
+    job_yard: 'logistics',
 }
 
 /** Assign zones to slots. Rewards goes on the roundabout island; others fill the blocks in order. */

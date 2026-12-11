@@ -109,6 +109,8 @@ export interface CompetitionDetail
     leaderboard: LeaderboardEntry[]
     /** Distinct states among participants, for the leaderboard filter. */
     states: string[]
+    /** Distinct categories (e.g. trades) among participants. */
+    categories: string[]
 }
 
 export async function getCompetitionDetail(slug: string, profile: User | null): Promise<CompetitionDetail | null>
@@ -125,7 +127,7 @@ export async function getCompetitionDetail(slug: string, profile: User | null): 
             : Promise.resolve({ data: null }),
         db.from('competition_participants').select('id', { count: 'exact', head: true }).eq('competition_id', competition.id),
         getLeaderboard(competition.id),
-        db.from('competition_participants').select('state').eq('competition_id', competition.id).not('state', 'is', null).limit(5000),
+        db.from('competition_participants').select('state, category').eq('competition_id', competition.id).limit(5000),
     ])
 
     const zones = (zonesRes.data ?? []) as CompetitionZone[]
@@ -172,7 +174,9 @@ export async function getCompetitionDetail(slug: string, profile: User | null): 
         submission: submissions.get(m.id) ?? null,
     }))
 
-    const states = [...new Set(((statesRes.data ?? []) as { state: string }[]).map((r) => r.state))].sort()
+    const rows = (statesRes.data ?? []) as { state: string | null; category: string | null }[]
+    const states = [...new Set(rows.map((r) => r.state).filter(Boolean) as string[])].sort()
+    const categories = [...new Set(rows.map((r) => r.category).filter(Boolean) as string[])].sort()
 
     return {
         competition,
@@ -184,6 +188,7 @@ export async function getCompetitionDetail(slug: string, profile: User | null): 
         participantCount: countRes.count ?? 0,
         leaderboard,
         states,
+        categories,
     }
 }
 

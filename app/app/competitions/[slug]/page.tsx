@@ -5,7 +5,7 @@ import { getCurrentUser } from '@/lib/supabase/auth'
 import { getCompetitionDetail, getLeaderboard } from '@/lib/competitions/queries'
 import { competitionFormat } from '@/lib/world/service'
 import { competitionIcon } from '@/lib/competitions/icons'
-import { POINTS_LABEL, getLevel, isSeasonOpen } from '@/lib/competitions/config'
+import { COMPETITION_CATEGORIES, POINTS_LABEL, getLevel, isSeasonOpen } from '@/lib/competitions/config'
 import SeasonCountdown from '@/components/app/competitions/SeasonCountdown'
 import JoinCompetitionCard from '@/components/app/competitions/JoinCompetitionCard'
 import CompetitionWorld from '@/components/app/competitions/CompetitionWorld'
@@ -22,10 +22,10 @@ export default async function CompetitionPage({
     searchParams,
 }: {
     params: Promise<{ slug: string }>
-    searchParams: Promise<{ state?: string; week?: string; district?: string; quest?: string }>
+    searchParams: Promise<{ state?: string; trade?: string; week?: string; district?: string; quest?: string }>
 })
 {
-    const [{ slug }, { state: stateParam, week: weekParam, district: districtParam, quest: questParam }, { profile }] = await Promise.all([params, searchParams, getCurrentUser()])
+    const [{ slug }, { state: stateParam, trade: tradeParam, week: weekParam, district: districtParam, quest: questParam }, { profile }] = await Promise.all([params, searchParams, getCurrentUser()])
     // World competitions (e.g. Campus) have their own player experience.
     const format = await competitionFormat(slug)
     if (!format) notFound()
@@ -33,11 +33,14 @@ export default async function CompetitionPage({
     const detail = await getCompetitionDetail(slug, profile)
     if (!detail) notFound()
 
-    const { competition: c, zones, missions, participant, myXp, myRank, participantCount, states } = detail
+    const { competition: c, zones, missions, participant, myXp, myRank, participantCount, states, categories } = detail
     const Icon = competitionIcon(c.icon)
     const basePath = `/app/competitions/${c.slug}`
     const activeState = stateParam && states.includes(stateParam) ? stateParam : null
-    const leaderboard = activeState ? await getLeaderboard(c.id, { group: 'state', value: activeState }) : detail.leaderboard
+    const tradeList = COMPETITION_CATEGORIES[c.slug] ?? null
+    const activeTrade = !activeState && tradeParam && categories.includes(tradeParam) ? tradeParam : null
+    const leaderboard = activeState ? await getLeaderboard(c.id, { group: 'state', value: activeState })
+        : activeTrade ? await getLeaderboard(c.id, { group: 'category', value: activeTrade }) : detail.leaderboard
     const seasonOpen = isSeasonOpen(c)
     const level = getLevel(myXp)
     const completedCount = missions.filter((m) => m.completed).length
@@ -104,7 +107,7 @@ export default async function CompetitionPage({
                                         <div className="min-w-0 flex-1 space-y-1.5">
                                             <div className="flex flex-wrap items-center gap-2">
                                                 <p className="truncate text-base font-bold text-foreground">{profile.display_name ?? profile.username}</p>
-                                                <EditLookButton competitionId={c.id} themeColor={c.theme_color} state={participant.state} avatar={participant.avatar} />
+                                                <EditLookButton competitionId={c.id} themeColor={c.theme_color} state={participant.state} avatar={participant.avatar} categories={tradeList} category={participant.category} />
                                             </div>
                                             <p className="text-xs font-semibold text-muted-foreground">
                                                 Level {level.level} · <span style={{ color: c.theme_color }}>{level.name}</span>
@@ -138,7 +141,7 @@ export default async function CompetitionPage({
                                 <section className="rounded-3xl border-2 p-4 sm:p-5 shadow-sm bg-card" style={{ borderColor: `${c.theme_color}66` }}>
                                     <h2 className="text-base font-bold text-foreground">Create your competitor</h2>
                                     <p className="mb-4 text-xs text-muted-foreground">Pick your look, then start earning XP and {POINTS_LABEL}.</p>
-                                    <JoinCompetitionCard mode="join" competitionId={c.id} themeColor={c.theme_color} />
+                                    <JoinCompetitionCard mode="join" competitionId={c.id} themeColor={c.theme_color} categories={tradeList} />
                                 </section>
                             ) : null}
                         </div>
@@ -150,6 +153,9 @@ export default async function CompetitionPage({
                             states={states}
                             activeState={activeState}
                             showStateFilter={c.leaderboard_groups.includes('state')}
+                            categories={c.leaderboard_groups.includes('category') ? categories : []}
+                            activeCategory={activeTrade}
+                            categoryLabel={tradeList ? 'Trade' : 'Category'}
                         />
                     </aside>
                     </div>
