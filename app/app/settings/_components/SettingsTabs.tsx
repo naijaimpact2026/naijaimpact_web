@@ -8,6 +8,7 @@ import { toast } from '@/components/toast'
 import { Loader2, Upload, User, Eye, EyeOff, AlertTriangle, Trash2, Sun, Moon, Monitor, Smartphone, Settings, CheckCircle2, ClipboardList, DollarSign, GraduationCap, BarChart3, Clock, FolderOpen, Mail, type LucideIcon } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
 
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
@@ -29,6 +30,7 @@ import { Switch } from '@/components/ui/switch'
 import
 {
     updateProfile,
+    changeUsername,
     setPin,
     updatePrivacy,
     updateNotifications,
@@ -278,6 +280,145 @@ function ProfileTab({ user }: { user: AppUser })
                     </Button>
                 </form>
             </Form>
+
+            <UsernameSection user={user} />
+        </div>
+    )
+}
+
+// ─── Username (inside the Profile tab) ────────────────────────────────────────
+
+const USERNAME_COOLDOWN_DAYS = 30
+const USERNAME_PATTERN = /^[a-z0-9_]{3,30}$/
+
+function UsernameSection({ user }: { user: AppUser })
+{
+    const router = useRouter()
+    const [current, setCurrent] = useState(user.username)
+    const [changedAt, setChangedAt] = useState(user.username_changed_at ?? null)
+    const [editing, setEditing] = useState(false)
+    const [value, setValue] = useState('')
+    const [error, setError] = useState<string | null>(null)
+    const [saving, setSaving] = useState(false)
+
+    const nextAllowed = changedAt
+        ? new Date(new Date(changedAt).getTime() + USERNAME_COOLDOWN_DAYS * 24 * 60 * 60 * 1000)
+        : null
+    const locked = nextAllowed !== null && nextAllowed.getTime() > Date.now()
+
+    function formatError(raw: string): string | null
+    {
+        if (!raw) return null
+        if (raw.length < 3) return 'Username must be at least 3 characters'
+        if (raw.startsWith('user_')) return 'Username cannot start with "user_".'
+        if (!USERNAME_PATTERN.test(raw)) return 'Use 3–30 letters, numbers or underscores.'
+        if (raw === current.toLowerCase()) return 'That’s already your username.'
+        return null
+    }
+
+    async function save()
+    {
+        const clean = value.trim().toLowerCase()
+        const problem = formatError(clean)
+        if (problem) { setError(problem); return }
+        setSaving(true)
+        try
+        {
+            const result = await changeUsername({ username: clean })
+            if (result.success)
+            {
+                setCurrent(result.data?.username ?? clean)
+                setChangedAt(new Date().toISOString())
+                setEditing(false)
+                setValue('')
+                setError(null)
+                toast.success('Username changed.')
+                router.refresh()
+            } else
+            {
+                setError(result.error)
+            }
+        } finally
+        {
+            setSaving(false)
+        }
+    }
+
+    return (
+        <div className="border-t border-border pt-6 space-y-3">
+            <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                    <h3 className="font-medium">Username</h3>
+                    <p className="text-sm text-muted-foreground mt-0.5 break-all">@{current}</p>
+                </div>
+                {!editing && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={locked}
+                        onClick={() => { setEditing(true); setValue(current); setError(null) }}
+                    >
+                        Change
+                    </Button>
+                )}
+            </div>
+
+            {locked && nextAllowed && (
+                <p className="text-xs text-muted-foreground">
+                    You can change your username again on{' '}
+                    {nextAllowed.toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Lagos' })}.
+                </p>
+            )}
+
+            {editing && (
+                <div className="space-y-3">
+                    <div>
+                        <label htmlFor="new-username" className="sr-only">New username</label>
+                        <div className="flex items-center rounded-md border border-input bg-background focus-within:ring-2 focus-within:ring-ring">
+                            <span className="pl-3 text-sm text-muted-foreground">@</span>
+                            <input
+                                id="new-username"
+                                value={value}
+                                onChange={(e) => { setValue(e.target.value.toLowerCase()); setError(null) }}
+                                maxLength={30}
+                                autoComplete="off"
+                                autoCapitalize="none"
+                                spellCheck={false}
+                                aria-invalid={!!error}
+                                aria-describedby="new-username-help"
+                                className="h-10 w-full min-w-0 bg-transparent px-1.5 text-sm outline-none"
+                            />
+                        </div>
+                        {error && <p className="text-sm text-destructive mt-1.5">{error}</p>}
+                    </div>
+
+                    <div id="new-username-help" className="flex gap-2 rounded-md bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200">
+                        <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <p>
+                            You can only change your username once every {USERNAME_COOLDOWN_DAYS} days. Links to your old
+                            profile will redirect here, unless someone else takes your old username. Anyone sending you
+                            money must use your new username.
+                        </p>
+                    </div>
+
+                    <div className="flex gap-2">
+                        <Button type="button" onClick={save} disabled={saving || !value.trim()}>
+                            {saving ? (
+                                <>
+                                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                    Saving…
+                                </>
+                            ) : (
+                                'Save username'
+                            )}
+                        </Button>
+                        <Button type="button" variant="ghost" onClick={() => { setEditing(false); setError(null) }} disabled={saving}>
+                            Cancel
+                        </Button>
+                    </div>
+                </div>
+            )}
         </div>
     )
 }
