@@ -16,6 +16,7 @@ import { recordSignOutFeedback } from '@/lib/actions/auth'
 import NovoCompanion from './mascot'
 import { MiniPlayerProvider } from './modushive/MiniPlayerContext'
 import MiniPlayerOverlay from './modushive/MiniPlayerOverlay'
+import OnePlayerAtATime from './OnePlayerAtATime'
 
 interface AppShellInnerProps
 {
@@ -114,6 +115,9 @@ function AppShellInner({ children, user }: AppShellInnerProps)
 
             {/* YouTube-style floating mini-player */}
             <MiniPlayerOverlay />
+
+            {/* Starting a video pauses any other playing video (TikTok / Instagram style) */}
+            <OnePlayerAtATime />
 
             {/* Sign-out Confirmation & Question Modal */}
             <SignOutPromptModal
