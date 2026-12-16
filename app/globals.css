@@ -1354,3 +1354,47 @@ html body[data-scroll-locked] {
 .hw-reduce .hw-confetti-piece, .hw-reduce .hw-shine-host::after { animation: none !important; }
 .hw-reduce .hw-lift:hover, .hw-reduce .hw-press:active:not(:disabled) { transform: none; }
 .hw-reduce .hw-bar { transition: none; }
+
+/* ── Chat: light mode (16 Dec 2026) ───────────────────────────────────────────
+   Deliberately outside any @layer: stream-chat-react's own stylesheet is
+   unlayered, so layered rules can never beat it. `html:not(.dark)` keeps this
+   to light mode; dark mode keeps the library's dark theme untouched.
+   Variables are set on both the chat root and the library's light-theme
+   element so a value set closer to the messages can't override them. */
+html:not(.dark) .str-chat,
+html:not(.dark) .str-chat__theme-light {
+  /* Other people's messages: white bubble, dark text */
+  --str-chat__chat-bg-incoming: #ffffff;
+  --str-chat__chat-text-incoming: #0f172a;
+  --str-chat__chat-border-incoming: #e2e8f0;
+  --str-chat__chat-border-on-chat-incoming: #cbd5e1;
+  --str-chat__chat-bg-attachment-incoming: #f1f5f9;
+  /* My messages: Hubnovo blue bubble, white text */
+  --str-chat__chat-bg-outgoing: hsl(212, 88%, 46%);
+  --str-chat__chat-text-outgoing: #ffffff;
+  --str-chat__chat-border-outgoing: hsl(212, 88%, 46%);
+  --str-chat__chat-border-on-chat-outgoing: hsl(212, 88%, 62%);
+  --str-chat__chat-bg-attachment-outgoing: hsl(212, 88%, 39%);
+  /* Names, times, "Seen" */
+  --str-chat__chat-text-username: #334155;
+  --str-chat__chat-text-timestamp: #475569;
+  --str-chat__chat-text-read: hsl(212, 88%, 40%);
+  /* Older variable names some components still read */
+  --str-chat__message-bubble-background-color: #ffffff;
+  --str-chat__message-bubble-color: #0f172a;
+  --str-chat__own-message-bubble-background-color: hsl(212, 88%, 46%);
+  --str-chat__own-message-bubble-color: #ffffff;
+}
+
+/* Lift bubbles off the wallpaper */
+html:not(.dark) .str-chat .str-chat__message-bubble {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 1px 1px rgba(15, 23, 42, 0.04);
+}
+
+/* Links and mentions inside my (blue) bubble stay readable */
+html:not(.dark) .str-chat .str-chat__message--me .str-chat__message-text a,
+html:not(.dark) .str-chat .str-chat__message--me .str-chat__message-mention {
+  color: #ffffff;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

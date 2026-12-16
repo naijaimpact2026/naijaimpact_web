@@ -13,7 +13,7 @@ export default function ChatWallpaper()
             <div className="absolute inset-0 overflow-hidden pointer-events-none">
                 {/* Orb 1: Primary Sky / Electric Blue */}
                 <div
-                    className="chat-aurora-orb-1 absolute -top-16 -left-12 w-[400px] h-[400px] md:w-[560px] md:h-[560px] rounded-full filter blur-[80px] md:blur-[110px] opacity-55 dark:opacity-40 will-change-transform"
+                    className="chat-aurora-orb-1 absolute -top-16 -left-12 w-[400px] h-[400px] md:w-[560px] md:h-[560px] rounded-full filter blur-[80px] md:blur-[110px] opacity-25 dark:opacity-40 will-change-transform"
                     style={{
                         background:
                             'radial-gradient(circle, rgba(14, 165, 233, 0.7) 0%, rgba(56, 189, 248, 0.35) 50%, transparent 75%)',
@@ -22,7 +22,7 @@ export default function ChatWallpaper()
 
                 {/* Orb 2: Hubnovo Emerald / Fresh Mint */}
                 <div
-                    className="chat-aurora-orb-2 absolute top-[35%] -right-16 w-[360px] h-[360px] md:w-[500px] md:h-[500px] rounded-full filter blur-[80px] md:blur-[110px] opacity-50 dark:opacity-35 will-change-transform"
+                    className="chat-aurora-orb-2 absolute top-[35%] -right-16 w-[360px] h-[360px] md:w-[500px] md:h-[500px] rounded-full filter blur-[80px] md:blur-[110px] opacity-25 dark:opacity-35 will-change-transform"
                     style={{
                         background:
                             'radial-gradient(circle, rgba(16, 185, 129, 0.65) 0%, rgba(52, 211, 153, 0.3) 50%, transparent 75%)',
@@ -31,7 +31,7 @@ export default function ChatWallpaper()
 
                 {/* Orb 3: Violet / Indigo Ambient Pulse */}
                 <div
-                    className="chat-aurora-orb-3 absolute -bottom-12 left-[18%] w-[340px] h-[340px] md:w-[460px] md:h-[460px] rounded-full filter blur-[70px] md:blur-[100px] opacity-45 dark:opacity-30 will-change-transform"
+                    className="chat-aurora-orb-3 absolute -bottom-12 left-[18%] w-[340px] h-[340px] md:w-[460px] md:h-[460px] rounded-full filter blur-[70px] md:blur-[100px] opacity-20 dark:opacity-30 will-change-transform"
                     style={{
                         background:
                             'radial-gradient(circle, rgba(139, 92, 246, 0.6) 0%, rgba(168, 85, 247, 0.25) 50%, transparent 75%)',
@@ -40,7 +40,7 @@ export default function ChatWallpaper()
 
                 {/* Orb 4: Warm Amber / Sun Glow for rich color contrast */}
                 <div
-                    className="chat-aurora-orb-4 absolute top-[15%] left-[45%] w-[280px] h-[280px] md:w-[380px] md:h-[380px] rounded-full filter blur-[70px] md:blur-[95px] opacity-40 dark:opacity-25 will-change-transform"
+                    className="chat-aurora-orb-4 absolute top-[15%] left-[45%] w-[280px] h-[280px] md:w-[380px] md:h-[380px] rounded-full filter blur-[70px] md:blur-[95px] opacity-20 dark:opacity-25 will-change-transform"
                     style={{
                         background:
                             'radial-gradient(circle, rgba(245, 158, 11, 0.5) 0%, rgba(251, 191, 36, 0.2) 50%, transparent 75%)',
@@ -49,7 +49,7 @@ export default function ChatWallpaper()
 
                 {/* Orb 5: Center Ambient Bloom — illuminates the central chat channel softly */}
                 <div
-                    className="chat-aurora-orb-center absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[460px] h-[460px] md:w-[640px] md:h-[640px] rounded-full filter blur-[90px] md:blur-[130px] opacity-40 dark:opacity-20 will-change-transform pointer-events-none"
+                    className="chat-aurora-orb-center absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[460px] h-[460px] md:w-[640px] md:h-[640px] rounded-full filter blur-[90px] md:blur-[130px] opacity-20 dark:opacity-20 will-change-transform pointer-events-none"
                     style={{
                         background:
                             'radial-gradient(circle, rgba(14, 165, 233, 0.4) 0%, rgba(99, 102, 241, 0.22) 40%, rgba(16, 185, 129, 0.12) 65%, transparent 80%)',
@@ -113,6 +113,7 @@ export default function ChatWallpaper()
                             <path
                                 d="M 10 10 l 14 -6"
                                 stroke="currentColor"
+                                fill="none"
                                 strokeWidth="1.5"
                                 strokeLinecap="round"
                             />
@@ -155,6 +156,7 @@ export default function ChatWallpaper()
                             <path
                                 d="M 2 12 v 6 M 7 7 v 16 M 12 2 v 26 M 17 9 v 12 M 22 13 v 4"
                                 stroke="currentColor"
+                                fill="none"
                                 strokeWidth="1.6"
                                 strokeLinecap="round"
                             />
@@ -256,6 +258,7 @@ export default function ChatWallpaper()
                             <path
                                 d="M 18 7 h 2.5 a 2 2 0 0 1 2 2 v 1 a 2 2 0 0 1 -2 2 h -2.5 M 1 19 h 17"
                                 stroke="currentColor"
+                                fill="none"
                                 strokeWidth="1.5"
                                 strokeLinecap="round"
                             />
