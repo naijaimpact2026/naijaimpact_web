@@ -77,6 +77,7 @@ function AppShellInner({ children, user }: AppShellInnerProps)
                 notificationCount={notificationCount}
                 isOpen={sidebarOpen}
                 onClose={() => setSidebarOpen(false)}
+                hasBottomNav={!isChatConversation}
             />
 
             {/* Backdrop for sidebar — mobile/tablet only, sidebar is persistent on lg+ */}

@@ -38,6 +38,8 @@ export type User = {
   communities_impacted: number
   // ModusHive (2026-10-09 migration) — optional until it's applied everywhere
   role?: 'user' | 'creator' | 'admin'
+  /** Last username change (2026-12-16 migration). Server-only: not granted to the authenticated role. */
+  username_changed_at?: string | null
   created_at: string
   updated_at: string
 }

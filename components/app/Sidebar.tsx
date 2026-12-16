@@ -41,6 +41,8 @@ interface SidebarProps
     messageCount?: number
     isOpen: boolean
     onClose: () => void
+    /** Below lg the drawer stops above the BottomNav; false where it's hidden (chat conversations). */
+    hasBottomNav?: boolean
 }
 
 const navItems = [
@@ -74,6 +76,7 @@ function Sidebar({
     messageCount = 0,
     isOpen,
     onClose,
+    hasBottomNav = true,
 }: SidebarProps)
 {
     const pathname = usePathname()
@@ -107,16 +110,17 @@ function Sidebar({
 
     return (
         <>
-            {/* Sidebar — the only global nav chrome (no top bar). Overlay drawer below lg,
-                persistent rail from lg up. Compact (icon-only) at lg, full width with labels at xl+. */}
+            {/* Overlay drawer below lg, sitting between the TopBar (h-16) and BottomNav (h-16)
+                so neither hides its top or the sign-out row. Persistent rail from lg up.
+                Compact (icon-only) at lg, full width with labels at xl+. */}
             <aside
-                className={`fixed top-0 left-0 h-full w-64 z-40 flex flex-col bg-card border-r border-border shadow-2xl transition-transform duration-300 ease-in-out
-                    lg:sticky lg:top-16 lg:z-0 lg:h-[calc(100vh-4rem)] lg:w-20 lg:shrink-0 lg:shadow-none lg:translate-x-0
+                className={`fixed top-16 ${hasBottomNav ? 'bottom-16' : 'bottom-0'} left-0 w-64 z-40 flex flex-col bg-card border-r border-border shadow-2xl transition-transform duration-300 ease-in-out
+                    lg:sticky lg:top-16 lg:bottom-auto lg:z-0 lg:h-[calc(100vh-4rem)] lg:w-20 lg:shrink-0 lg:shadow-none lg:translate-x-0
                     xl:w-64
                     ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}
             >
-                {/* Header — mobile/tablet drawer only (lg+ already has the logo in the top bar) */}
-                <div className="flex items-center justify-between px-4 py-4 border-b border-border lg:hidden">
+                {/* Drawer header — hidden: the TopBar already shows the logo and the menu toggle at every size */}
+                <div className="hidden items-center justify-between px-4 py-4 border-b border-border">
                     <Link href="/app" onClick={onClose} className="flex items-center gap-2">
                         {/* Light Mode Logo */}
                         <Image src="/logo.png" alt="Hubnovo" width={30} height={30} className="rounded-md shrink-0 dark:hidden" unoptimized />
