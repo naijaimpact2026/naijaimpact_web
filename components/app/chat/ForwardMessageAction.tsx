@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { Forward } from 'lucide-react'
+import { Forward, Info } from 'lucide-react'
 import {
   ContextMenuButton,
   QuickMessageActionsButton,
@@ -13,6 +13,7 @@ import {
   type MessageActionsProps,
 } from 'stream-chat-react'
 import { useForwardMessage } from './ForwardMessageContext'
+import { useMessageInfo } from './MessageInfoContext'
 
 // 1. Dropdown Context Menu Item: "Forward Message"
 export function ForwardDropdownAction() {
@@ -30,6 +31,30 @@ export function ForwardDropdownAction() {
       }}
     >
       Forward Message
+    </ContextMenuButton>
+  )
+}
+
+// 1b. Dropdown item: "Message info" (read by / delivered to) on your own messages
+export function MessageInfoDropdownAction() {
+  const { closeMenu } = useContextMenuContext()
+  const { message, isMyMessage } = useMessageContext()
+  const { setInfoMessage } = useMessageInfo()
+
+  if (!isMyMessage() || message.type === 'error' || message.status === 'sending' || message.status === 'failed') {
+    return null
+  }
+
+  return (
+    <ContextMenuButton
+      className="str-chat__message-actions-list-item-button"
+      Icon={() => <Info className="w-4 h-4 text-primary shrink-0" />}
+      onClick={() => {
+        closeMenu?.()
+        setInfoMessage(message)
+      }}
+    >
+      Message info
     </ContextMenuButton>
   )
 }
@@ -56,6 +81,7 @@ export const customMessageActionSet: MessageActionSetItem[] = [
   { Component: QuickForwardAction, placement: 'quick', type: 'forward' },
   ...defaultMessageActionSet.slice(2, 6), // quick-react, dropdown-react, dropdown-reply, dropdown-quote
   { Component: ForwardDropdownAction, placement: 'dropdown', type: 'forward' },
+  { Component: MessageInfoDropdownAction, placement: 'dropdown', type: 'messageInfo' },
   ...defaultMessageActionSet.slice(6), // download, pin, copyMessageText, resendMessage, edit, etc.
 ]
 

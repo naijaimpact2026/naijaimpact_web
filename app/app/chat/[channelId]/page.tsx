@@ -74,6 +74,8 @@ import ChatEmptyStateIndicator from '@/components/app/chat/ChatEmptyStateIndicat
 import { ForwardMessageProvider, useForwardMessage } from '@/components/app/chat/ForwardMessageContext'
 import ForwardMessageModal from '@/components/app/chat/ForwardMessageModal'
 import { CustomMessageActions } from '@/components/app/chat/ForwardMessageAction'
+import { MessageInfoProvider, useMessageInfo } from '@/components/app/chat/MessageInfoContext'
+import MessageInfoHost from '@/components/app/chat/MessageInfoModal'
 import { customReactionOptions, CustomReactionSelector } from '@/components/app/chat/chat-emojis'
 import {
     getUserProfileById,
@@ -953,14 +955,29 @@ function CustomMessageStatus()
 {
     const { isMyMessage, message, readBy, deliveredTo, threadList } = useMessageContext()
     const { client } = useChatContext()
+    const { channel } = useChannelStateContext()
+    const { setInfoMessage } = useMessageInfo()
 
     if (!isMyMessage() || message.type === 'error') return null
 
-    const justReadByMe = readBy?.length === 1 && readBy[0].id === client.user?.id
-    const deliveredOnlyToMe = deliveredTo?.length === 1 && deliveredTo[0].id === client.user?.id
+    const myId = client.user?.id
     const isSending = message.status === 'sending'
-    const isRead = Boolean(readBy?.length && !justReadByMe && !threadList)
-    const isDelivered = Boolean(deliveredTo?.length && !deliveredOnlyToMe && !isRead && !threadList)
+
+    // WhatsApp rules: in a group, blue "Seen" only once EVERY other member has read it,
+    // two grey ticks once it reached every other member. In a 1:1 the "everyone" is one person.
+    const memberCount = Number((channel.data as { member_count?: number } | undefined)?.member_count)
+        || Object.keys(channel.state.members ?? {}).length
+    const others = Math.max(memberCount - 1, 1)
+    const readers = (readBy ?? []).filter((u) => u.id !== myId).length
+    const receivers = new Set([...(deliveredTo ?? []), ...(readBy ?? [])].map((u) => u.id).filter((id) => id !== myId)).size
+    const isRead = !threadList && readers >= others
+    const isDelivered = !threadList && !isRead && receivers >= others
+
+    const openInfo = (e: React.MouseEvent) =>
+    {
+        e.stopPropagation()
+        setInfoMessage(message)
+    }
 
     if (isSending)
     {
@@ -974,35 +991,29 @@ function CustomMessageStatus()
     if (isRead)
     {
         return (
-            <span
-                className="inline-flex items-center gap-0.5 text-sky-400 dark:text-sky-400 font-semibold text-[11px] mr-1 select-none"
-                title="Seen"
+            <button
+                type="button"
+                onClick={openInfo}
+                className="inline-flex items-center gap-0.5 text-sky-400 dark:text-sky-400 font-semibold text-[11px] mr-1 select-none cursor-pointer hover:opacity-80"
+                title="Seen - tap for message info"
             >
                 <span>Seen</span>
                 <CheckCheck className="w-3.5 h-3.5 stroke-[2.5]" />
-            </span>
-        )
-    }
-
-    if (isDelivered)
-    {
-        return (
-            <span
-                className="inline-flex items-center text-muted-foreground/70 dark:text-white/60 mr-1 select-none"
-                title="Delivered"
-            >
-                <CheckCheck className="w-3.5 h-3.5 stroke-[2]" />
-            </span>
+            </button>
         )
     }
 
     return (
-        <span
-            className="inline-flex items-center text-muted-foreground/70 dark:text-white/60 mr-1 select-none"
-            title="Sent"
+        <button
+            type="button"
+            onClick={openInfo}
+            className="inline-flex items-center text-muted-foreground/70 dark:text-white/60 mr-1 select-none cursor-pointer hover:opacity-80"
+            title={`${isDelivered ? 'Delivered' : 'Sent'} - tap for message info`}
         >
-            <Check className="w-3.5 h-3.5 stroke-[2]" />
-        </span>
+            {isDelivered
+                ? <CheckCheck className="w-3.5 h-3.5 stroke-[2]" />
+                : <Check className="w-3.5 h-3.5 stroke-[2]" />}
+        </button>
     )
 }
 
@@ -1255,6 +1266,7 @@ export default function ChannelPage()
 
     return (
         <ForwardMessageProvider>
+        <MessageInfoProvider>
             <div className={`relative flex flex-col h-[calc(100dvh-4rem)] w-full overflow-hidden bg-background ${isBlocked ? 'chat-view-blocked' : ''}`}>
                 <ChatWallpaper />
                 <Chat client={client!} theme={streamTheme}>
@@ -1334,6 +1346,7 @@ export default function ChannelPage()
                                 )}
                             </Window>
                             <Thread />
+                            <MessageInfoHost />
                         </ComponentProvider>
                     </Channel>
                 </Chat>
@@ -1423,6 +1436,7 @@ export default function ChannelPage()
                     `
                 }} />
             </div>
+        </MessageInfoProvider>
         </ForwardMessageProvider>
     )
 }
