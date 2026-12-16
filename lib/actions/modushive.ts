@@ -6,7 +6,7 @@ import { getCurrentUser } from '@/lib/supabase/auth'
 import { createServiceClient } from '@/lib/supabase/service'
 import { ALLOWED_VIDEO_TYPES, MUX_RTMP_URL, canGoLive, formatBytes, getLiveLimits, getUploadLimits, normalizeRole } from '@/lib/modushive/config'
 import { defaultPlaybackPolicy, getMux, isMuxConfigured } from '@/lib/modushive/mux'
-import { deleteObject, getObjectSize, isR2Configured, presignDownload, presignUpload } from '@/lib/modushive/r2'
+import { archiveObject, deleteObject, getObjectSize, isR2Configured, presignDownload, presignUpload } from '@/lib/modushive/r2'
 import { createCloudflareLiveInput, deleteCloudflareLiveInput, deleteCloudflareVideo, getCloudflareLiveInput, getCloudflareLiveInputVideos, isCloudflareStreamConfigured } from '@/lib/modushive/cloudflare'
 import { getActingProfile } from '@/lib/modushive/acting-profile'
 
@@ -168,7 +168,7 @@ export async function deleteVideo(videoId: string): Promise<ActionResult>
 
     const { data: video } = await supabase
         .from('videos')
-        .select('id, owner_id, provider, provider_asset_id, source_r2_key')
+        .select('id, owner_id, provider, provider_asset_id, source_r2_key, title, description, created_at')
         .eq('id', videoId)
         .maybeSingle()
 
@@ -182,8 +182,12 @@ export async function deleteVideo(videoId: string): Promise<ActionResult>
         await deleteCloudflareVideo(video.provider_asset_id).catch((e) => console.error('[modushive] cloudflare delete failed:', e))
     }
 
+    // Originals are never thrown away: they move to archive/ in R2 (with a meta.json) so an admin can restore them.
     if (video.source_r2_key && isR2Configured()) {
-        await deleteObject(video.source_r2_key).catch((e) => console.error('[modushive] r2 delete failed:', e))
+        await archiveObject(video.source_r2_key, {
+            videoId: video.id, ownerId: video.owner_id, title: video.title, description: video.description,
+            uploadedAt: video.created_at, deletedBy: profile.id, deletedByOwner: profile.id === video.owner_id,
+        }).catch((e) => console.error('[modushive] r2 archive failed (original kept in place):', e))
     }
 
     // Unlink any live stream replay reference

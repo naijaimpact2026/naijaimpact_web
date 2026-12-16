@@ -2,14 +2,15 @@
  * ModusHive limits and constants. No server-only imports here — the upload
  * form imports this too so it can reject oversized files before uploading.
  *
- * Limits are the suggested defaults pending team sign-off.
+ * Upload limits agreed with the team (16 Dec 2026): normal users 500 MB /
+ * 5 min so ordinary phone videos fit; creators and admins 1 GB / 10 min.
  */
 export type UserRole = 'user' | 'creator' | 'admin'
 
 const MB = 1024 * 1024
 
 export const UPLOAD_LIMITS: Record<UserRole, { maxDurationS: number; maxBytes: number; maxDailyUploads: number }> = {
-    user: { maxDurationS: 60, maxBytes: 100 * MB, maxDailyUploads: 5 },
+    user: { maxDurationS: 5 * 60, maxBytes: 500 * MB, maxDailyUploads: 5 },
     creator: { maxDurationS: 10 * 60, maxBytes: 1024 * MB, maxDailyUploads: 25 },
     admin: { maxDurationS: 10 * 60, maxBytes: 1024 * MB, maxDailyUploads: 100 },
 }
