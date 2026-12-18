@@ -9,6 +9,7 @@ import { defaultPlaybackPolicy, getMux, isMuxConfigured } from '@/lib/modushive/
 import { archiveObject, deleteObject, getObjectSize, isR2Configured, presignDownload, presignUpload } from '@/lib/modushive/r2'
 import { createCloudflareLiveInput, deleteCloudflareLiveInput, deleteCloudflareVideo, getCloudflareLiveInput, getCloudflareLiveInputVideos, isCloudflareStreamConfigured } from '@/lib/modushive/cloudflare'
 import { getActingProfile } from '@/lib/modushive/acting-profile'
+import { VIDEO_CATEGORIES, isAutoTitle, splitDescription } from '@/lib/modushive/titles'
 
 /*
  * ModusHive writes. Tables have SELECT-only RLS, so every write here goes
@@ -222,6 +223,50 @@ function getStreamChatServer(): StreamChat | null
     const apiKey = process.env.STREAM_API_KEY || process.env.NEXT_PUBLIC_STREAM_KEY
     const apiSecret = process.env.STREAM_SECRET_KEY || process.env.STREAM_API_SECRET
     return apiKey && apiSecret ? StreamChat.getInstance(apiKey, apiSecret) : null
+}
+
+/**
+ * Owner (or admin) edits a video's title, category and description.
+ * `category` / `description` left undefined keep their current values.
+ */
+export async function updateVideoDetails(
+    videoId: string,
+    input: { title: string; category?: string | null; description?: string | null },
+): Promise<ActionResult>
+{
+    const profile = await requireProfile()
+    const supabase = createServiceClient()
+
+    const title = (input.title ?? '').trim()
+    if (!title) return { ok: false, error: 'Give your video a title.' }
+    if (title.length > 120) return { ok: false, error: 'Title must be 120 characters or fewer.' }
+    if (isAutoTitle(title)) return { ok: false, error: 'Give your video a proper title, not the file name.' }
+
+    const { data: video } = await supabase
+        .from('videos')
+        .select('id, owner_id, description')
+        .eq('id', videoId)
+        .maybeSingle()
+
+    if (!video) return { ok: false, error: 'Video not found.' }
+    if (video.owner_id !== profile.id && normalizeRole(profile.role) !== 'admin') return { ok: false, error: 'You can only edit your own videos.' }
+
+    const current = splitDescription(video.description)
+    const category = input.category === undefined ? current.category : (input.category?.trim() || null)
+    if (category && !(VIDEO_CATEGORIES as readonly string[]).includes(category)) return { ok: false, error: 'Unknown category.' }
+    const text = (input.description === undefined ? current.text : (input.description ?? '')).trim()
+    if (text.length > 2000) return { ok: false, error: 'Description must be 2000 characters or fewer.' }
+    const description = (category ? `[${category}] ${text}` : text).trim() || null
+
+    const { error } = await supabase
+        .from('videos')
+        .update({ title, description, updated_at: new Date().toISOString() })
+        .eq('id', videoId)
+    if (error) return { ok: false, error: 'Could not save your changes. Please try again.' }
+
+    revalidatePath('/app/modushive')
+    revalidatePath(`/app/modushive/${videoId}`)
+    return { ok: true }
 }
 
 export async function createLiveStream(input: {
