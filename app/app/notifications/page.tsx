@@ -13,8 +13,13 @@ import NotificationSummary from '@/components/app/notifications/NotificationSumm
 
 export const dynamic = 'force-dynamic'
 
-export default async function NotificationsPage() {
-    const { authUser, profile } = await getCurrentUser()
+export default async function NotificationsPage({
+    searchParams,
+}: {
+    searchParams: Promise<{ preferences?: string }>
+}) {
+    const [{ authUser, profile }, { preferences: preferencesParam }] =
+        await Promise.all([getCurrentUser(), searchParams])
 
     if (!authUser) {
         redirect('/auth/login')
@@ -73,23 +78,35 @@ export default async function NotificationsPage() {
                     </main>
 
                     {/* ── Sidebar ── */}
-                    <aside className="hidden space-y-4 lg:block">
+                    {/* Shown on phones too: the preferences panel opens there as an
+                        overlay (it renders nothing until opened). The cards below
+                        are desktop-only. */}
+                    <aside className="space-y-4">
 
                         {/* Notification Preferences */}
                         <div id="notification-preferences-card">
                             <NotificationPreferences
                                 preferences={preferences}
+                                emailEnabled={
+                                    profile?.notifications_email ?? true
+                                }
+                                email={profile?.email ?? null}
+                                initiallyOpen={
+                                    preferencesParam === 'open'
+                                }
                             />
                         </div>
 
                         {/* Unread Summary */}
-                        <NotificationSummary
-                            total={stats.total}
-                            unread={stats.unread}
-                        />
+                        <div className="hidden lg:block">
+                            <NotificationSummary
+                                total={stats.total}
+                                unread={stats.unread}
+                            />
+                        </div>
 
                         {/* Info */}
-                        <div className="rounded-xl border border-border bg-background p-5 shadow-sm">
+                        <div className="hidden rounded-xl border border-border bg-background p-5 shadow-sm lg:block">
                             <h2 className="text-sm font-semibold text-foreground">
                                 Stay informed
                             </h2>
@@ -97,7 +114,9 @@ export default async function NotificationsPage() {
                             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                                 Your notifications keep you updated about
                                 follows, reactions, comments, mentions, Ajo
-                                activity, loans and more.
+                                activity, loans and more. New ones pop up
+                                while you use Hubnovo, and we email them to
+                                you too unless you turn email off.
                             </p>
                         </div>
                     </aside>

@@ -11,6 +11,7 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { getCurrentUser } from '@/lib/supabase/auth'
+import { notify } from '@/lib/notifications/server'
 import type {
   Job,
   JobApplication,
@@ -577,17 +578,17 @@ export async function applyForJob(
   } catch {}
 
   // 5. Send in-app notification to employer (silent on failure)
-  try {
-    await admin.from('notifications').insert({
-      user_id: job.employer_id,
-      actor_id: profile.id,
-      type: 'job_application',
-      reference_id: input.job_id,
-      read: false,
-    })
-  } catch (err) {
-    console.warn('Could not insert application notification:', err)
-  }
+  // notification_type has no job values: 'system' with the message and link.
+  await notify({
+    userId: job.employer_id,
+    actorId: profile.id,
+    type: 'system',
+    category: 'services',
+    title: 'New job application',
+    body: `Someone applied for "${job.title}".`,
+    referenceId: input.job_id,
+    url: `/app/jobs/${input.job_id}`,
+  })
 
   revalidatePath(`/app/jobs/${input.job_id}`)
   revalidatePath('/app/jobs')
@@ -753,15 +754,16 @@ export async function updateApplicationStatus(
   }
 
   // 3. Notify applicant about status update (silent on failure)
-  try {
-    await createServiceClient().from('notifications').insert({
-      user_id: application.applicant_id,
-      actor_id: profile.id,
-      type: 'job_status_update',
-      reference_id: application.job_id,
-      read: false,
-    })
-  } catch {}
+  await notify({
+    userId: application.applicant_id,
+    actorId: profile.id,
+    type: 'system',
+    category: 'services',
+    title: 'Application update',
+    body: `Your application for "${job.title}" is now ${String(newStatus).replace(/_/g, ' ')}.`,
+    referenceId: application.job_id,
+    url: `/app/jobs/${application.job_id}`,
+  })
 
   revalidatePath('/app/jobs')
   revalidatePath('/app/market/jobs')

@@ -9,6 +9,7 @@ import BottomNav from './BottomNav'
 import TopBar from './TopBar'
 import { UnreadCountProvider, useUnreadCount } from './UnreadCountContext'
 import NotificationListener from './NotificationListener'
+import NotificationPopups from './notifications/NotificationPopups'
 import ChatProvider from './ChatProvider'
 import { disconnectChatUser } from '@/lib/stream'
 import SignOutPromptModal, { type SignOutFeedback } from './SignOutPromptModal'
@@ -118,6 +119,8 @@ function AppShellInner({ children, user }: AppShellInnerProps)
 
             {/* Starting a video pauses any other playing video (TikTok / Instagram style) */}
             <OnePlayerAtATime />
+            {/* New notifications pop up under the top bar (fed by NotificationListener) */}
+            {user && <NotificationPopups />}
 
             {/* Sign-out Confirmation & Question Modal */}
             <SignOutPromptModal
@@ -142,7 +145,16 @@ export default function AppShell({ children, user, initialNotificationCount = 0 
     return (
         <UnreadCountProvider initialNotificationCount={initialNotificationCount}>
             {user && (
-                <NotificationListener userId={user.id} initialUnreadCount={initialNotificationCount} />
+                <NotificationListener
+                    userId={user.id}
+                    initialUnreadCount={initialNotificationCount}
+                    topics={{
+                        notifications_follows: user.notifications_follows,
+                        notifications_reactions: user.notifications_reactions,
+                        notifications_comments: user.notifications_comments,
+                        notifications_mentions: user.notifications_mentions,
+                    }}
+                />
             )}
             <ChatProvider>
                 <MiniPlayerProvider>

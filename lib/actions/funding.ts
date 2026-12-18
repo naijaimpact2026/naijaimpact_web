@@ -11,6 +11,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { checkWalletPin, hasWalletPin } from '@/lib/wallet-pin'
 import { rateLimit, RATE_LIMITED } from '@/lib/rate-limit'
+import { notify } from '@/lib/notifications/server'
 import type {
   Campaign,
   CampaignWithCreator,
@@ -872,12 +873,15 @@ export async function verifyAndProcessCampaignDonation(
 
     // 6. Notify creator
     if (campaign.user_id && campaign.user_id !== donorUserId) {
-      await adminClient.from('notifications').insert({
-        user_id: campaign.user_id,
-        actor_id: donorUserId,
+      await notify({
+        userId: campaign.user_id,
+        actorId: donorUserId,
         type: 'funding_contribution',
-        reference_id: campaignId,
-        read: false,
+        category: 'funds',
+        title: 'New contribution',
+        body: `Someone contributed ₦${amountNGN.toLocaleString('en-NG')} to "${campaign.title}".`,
+        referenceId: campaignId,
+        referenceType: 'funding',
       })
     }
 
@@ -990,12 +994,15 @@ export async function donateFromWallet(
 
   // 4. Notify campaign creator
   if (campaign.user_id !== authUser.id) {
-    await adminClient.from('notifications').insert({
-      user_id: campaign.user_id,
-      actor_id: authUser.id,
+    await notify({
+      userId: campaign.user_id,
+      actorId: authUser.id,
       type: 'funding_contribution',
-      reference_id: campaignId,
-      read: false,
+      category: 'funds',
+      title: 'New contribution',
+      body: `Someone contributed ₦${amountNGN.toLocaleString('en-NG')} to "${campaign.title}".`,
+      referenceId: campaignId,
+      referenceType: 'funding',
     })
   }
 

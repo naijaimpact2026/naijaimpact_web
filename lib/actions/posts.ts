@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { getCurrentUser } from '@/lib/supabase/auth'
+import { notify } from '@/lib/notifications/server'
 import type { PostWithAuthor } from '@/lib/types'
 
 const DEFAULT_LIMIT = 10
@@ -491,13 +492,17 @@ export async function addComment(
     }
 
     if (notifyTargets.size > 0) {
-      await createServiceClient().from('notifications').insert(
+      const who = profile.display_name || profile.username || 'Someone'
+      await notify(
         [...notifyTargets].map((recipientId) => ({
-          user_id: recipientId,
-          actor_id: profile.id,
-          type: 'comment',
-          reference_id: postId,
-          read: false,
+          userId: recipientId,
+          actorId: profile.id,
+          type: 'comment' as const,
+          category: 'socials' as const,
+          title: 'New comment',
+          body: `${who} commented on a post you're part of.`,
+          referenceId: postId,
+          referenceType: 'post' as const,
         }))
       )
     }

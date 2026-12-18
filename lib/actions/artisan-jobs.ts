@@ -11,6 +11,7 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { checkWalletPin } from '@/lib/wallet-pin'
 import { rateLimit, RATE_LIMITED } from '@/lib/rate-limit'
 import { normalizeRole } from '@/lib/modushive/config'
+import { notify as sendNotice } from '@/lib/notifications/server'
 import {
   PLATFORM_FEE_BPS,
   type ArtisanJob,
@@ -64,16 +65,20 @@ function refresh(jobId?: string) {
 }
 
 /** Best-effort notification; never blocks the action. */
-async function notify(userId: string, actorId: string, jobId: string) {
-  const { error } = await createServiceClient().from('notifications').insert({
-    user_id: userId,
-    actor_id: actorId,
+async function notify(userId: string, actorId: string, jobId: string, title: string, body: string) {
+  await sendNotice({
+    userId,
+    actorId,
     type: 'artisan_job',
-    reference_id: jobId,
-    read: false,
+    category: 'services',
+    title,
+    body,
+    referenceId: jobId,
+    url: `/app/artisans/jobs/${jobId}`,
   })
-  if (error) console.error('artisan job notification failed:', error.message)
 }
+
+const naira = (kobo: number | null | undefined) => `₦${(Number(kobo ?? 0) / 100).toLocaleString('en-NG')}`
 
 async function logEvent(jobId: string, actorId: string, kind: string, note?: string) {
   await createServiceClient().from('artisan_job_events').insert({ job_id: jobId, actor_id: actorId, kind, note: note ?? null })
@@ -151,7 +156,7 @@ export async function requestJob(input: {
     }
 
     await logEvent(job.id, profile.id, 'requested')
-    await notify(artisan.id, profile.id, job.id)
+    await notify(artisan.id, profile.id, job.id, 'New job request', `You have a new job request: "${title}". Send a quote to get started.`)
     refresh(job.id)
     return { success: true, data: { jobId: job.id } }
   } catch (err) {
@@ -191,7 +196,7 @@ export async function quoteJob(jobId: string, amountNGN: number, note?: string):
     if (error || !data?.length) return { success: false, error: 'This job can no longer be quoted.' }
 
     await logEvent(jobId, profile.id, 'quoted')
-    await notify(job.customer_id, profile.id, jobId)
+    await notify(job.customer_id, profile.id, jobId, 'You have a quote', `The artisan quoted ₦${amountNGN.toLocaleString('en-NG')} for "${job.title}". Pay into escrow to start.`)
     refresh(jobId)
     return { success: true }
   } catch (err) {
@@ -221,7 +226,15 @@ async function artisanStep(
     if (error || !data?.length) return { success: false, error: 'This step is not available right now.' }
 
     await logEvent(jobId, profile.id, event, note)
-    await notify(job.customer_id, profile.id, jobId)
+    await notify(
+      job.customer_id,
+      profile.id,
+      jobId,
+      event === 'submitted' ? 'Work submitted for your review' : 'Work has started',
+      event === 'submitted'
+        ? `The artisan marked "${job.title}" as done. Check it and approve to release payment.`
+        : `The artisan started work on "${job.title}".`
+    )
     refresh(jobId)
     return { success: true }
   } catch (err) {
@@ -264,7 +277,7 @@ export async function fundJob(jobId: string, pin: string): Promise<JobActionResu
       return { success: false, error: friendly(error, 'Payment failed. Please try again.') }
     }
 
-    await notify(job.artisan_id, profile.id, jobId)
+    await notify(job.artisan_id, profile.id, jobId, 'Job paid into escrow', `${naira(job.quote_kobo)} for "${job.title}" is held in escrow. You can start the work.`)
     refresh(jobId)
     return { success: true }
   } catch (err) {
@@ -289,7 +302,7 @@ export async function approveJob(jobId: string, pin: string): Promise<JobActionR
       return { success: false, error: friendly(error, 'Could not release payment. Please try again.') }
     }
 
-    await notify(job.artisan_id, profile.id, jobId)
+    await notify(job.artisan_id, profile.id, jobId, 'Payment released', `The customer approved "${job.title}". Your payment is in your wallet.`)
     refresh(jobId)
     return { success: true }
   } catch (err) {
@@ -312,7 +325,13 @@ export async function cancelJob(jobId: string): Promise<JobActionResult> {
       return { success: false, error: friendly(error, 'Could not cancel this job.') }
     }
 
-    await notify(job.customer_id === profile.id ? job.artisan_id : job.customer_id, profile.id, jobId)
+    await notify(
+      job.customer_id === profile.id ? job.artisan_id : job.customer_id,
+      profile.id,
+      jobId,
+      'Job cancelled',
+      `"${job.title}" was cancelled.${job.customer_id === profile.id ? '' : ' Any payment in escrow goes back to your wallet.'}`
+    )
     refresh(jobId)
     return { success: true }
   } catch (err) {
@@ -351,7 +370,13 @@ export async function openJobDispute(jobId: string, reason: DisputeReason, detai
       return { success: false, error: friendly(error, 'Could not open a dispute. Please try again.') }
     }
 
-    await notify(job.customer_id === profile.id ? job.artisan_id : job.customer_id, profile.id, jobId)
+    await notify(
+      job.customer_id === profile.id ? job.artisan_id : job.customer_id,
+      profile.id,
+      jobId,
+      'A dispute was opened',
+      `A dispute was opened on "${job.title}". Hubnovo will review it; the payment stays in escrow until then.`
+    )
     refresh(jobId)
     revalidatePath('/app/admin/disputes')
     return { success: true }
@@ -389,8 +414,9 @@ export async function resolveJobDispute(
 
     const job = await loadJob(dispute.job_id)
     if (job) {
-      await notify(job.customer_id, profile.id, job.id)
-      await notify(job.artisan_id, profile.id, job.id)
+      const body = `Hubnovo has settled the dispute on "${job.title}". Check your wallet for the outcome.`
+      await notify(job.customer_id, profile.id, job.id, 'Dispute resolved', body)
+      await notify(job.artisan_id, profile.id, job.id, 'Dispute resolved', body)
     }
     refresh(dispute.job_id)
     revalidatePath('/app/admin/disputes')

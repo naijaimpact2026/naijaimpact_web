@@ -37,6 +37,7 @@ import
     deleteAccount,
 } from '@/lib/actions/profile'
 import type { User as AppUser } from '@/lib/types'
+import NotificationChannelSettings from '@/components/app/notifications/NotificationChannelSettings'
 
 // ─── Schemas ──────────────────────────────────────────────────────────────────
 
@@ -111,7 +112,11 @@ interface SettingsTabsProps
 {
     user: AppUser
     hasPin: boolean
+    /** From ?tab= (e.g. the "Notification settings" link in emails); unknown values open Profile. */
+    initialTab?: string
 }
+
+const TAB_VALUES = ['profile', 'security', 'privacy', 'notifications', 'appearance', 'danger']
 
 // ─── Profile Tab ──────────────────────────────────────────────────────────────
 
@@ -727,7 +732,15 @@ function NotificationsTab({ user }: { user: AppUser })
     return (
         <div className="bento-card noise-bg p-6 space-y-6">
             <h2 className="font-semibold text-lg">Notifications</h2>
-            <div className="space-y-4">
+            <section className="space-y-4">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">How we reach you</h3>
+                <NotificationChannelSettings
+                    emailEnabled={user.notifications_email ?? true}
+                    email={user.email ?? null}
+                />
+            </section>
+            <section className="space-y-4 border-t border-border pt-6">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">What you hear about</h3>
                 {NOTIF_TOGGLES.map(({ key, label, description }) => (
                     <div key={key} className="flex items-center justify-between gap-4">
                         <div className="space-y-0.5">
@@ -742,7 +755,10 @@ function NotificationsTab({ user }: { user: AppUser })
                         />
                     </div>
                 ))}
-            </div>
+                <p className="text-xs text-muted-foreground">
+                    Updates about payments, jobs and your account always reach you in the app.
+                </p>
+            </section>
         </div>
     )
 }
@@ -1133,10 +1149,12 @@ function DangerZoneTab({ user }: { user: AppUser })
 
 // ─── Main Tabs component ──────────────────────────────────────────────────────
 
-export default function SettingsTabs({ user, hasPin }: SettingsTabsProps)
+export default function SettingsTabs({ user, hasPin, initialTab }: SettingsTabsProps)
 {
+    const defaultTab = initialTab && TAB_VALUES.includes(initialTab) ? initialTab : 'profile'
+
     return (
-        <Tabs defaultValue="profile" className="w-full">
+        <Tabs defaultValue={defaultTab} className="w-full">
             <TabsList className="w-full grid grid-cols-6 mb-6">
                 <TabsTrigger value="profile">Profile</TabsTrigger>
                 <TabsTrigger value="security">Security</TabsTrigger>

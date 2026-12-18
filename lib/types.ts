@@ -24,6 +24,8 @@ export type User = {
   notifications_reactions: boolean
   notifications_comments: boolean
   notifications_mentions: boolean
+  /** All notification emails on/off (2026-12-18 migration); missing means on. */
+  notifications_email?: boolean
   is_private: boolean
   // ── Hubnovo redesign — profile fields (2026-09-12 migration) ──
   cover_url: string | null
@@ -369,108 +371,132 @@ export type Notification = {
 }
 
 // ─────────────────────────────────────────────
-// Fintech — NaijaAjo (Digital Cooperative Savings)
+// Fintech — shared (columns as in the database)
 // ─────────────────────────────────────────────
 
-export type AjoFrequency = 'weekly' | 'biweekly' | 'monthly'
+/** enum fintech_record_status */
+export type FintechRecordStatus = 'active' | 'inactive' | 'suspended' | 'closed'
 
-export type AjoGroupStatus = 'active' | 'completed' | 'cancelled'
+/** enum fintech_payment_status */
+export type FintechPaymentStatus = 'pending' | 'paid' | 'failed' | 'overdue' | 'waived'
+
+// ─────────────────────────────────────────────
+// Fintech — NaijaAjo (Digital Cooperative Savings)
+// ─────────────────────────────────────────────
+// Create/join run in ajo_create_group / ajo_join_group. When the last seat is
+// taken the database generates every contribution and the payout rotation;
+// members pay with pay_ajo_contribution; staff release payouts.
+
+export type AjoFrequency = 'daily' | 'weekly' | 'biweekly' | 'monthly'
 
 export type AjoGroup = {
   id: string
-  creator_id: string
   name: string
+  description: string | null
+  creator_id: string
   contribution_amount: number
-  frequency: AjoFrequency
-  member_limit: number
-  start_date: string        // ISO date string
-  current_cycle: number
-  total_collected: number
-  status: AjoGroupStatus
+  payout_frequency: AjoFrequency
+  grace_period_hours: number
+  max_members: number
+  /** Short code members join with. */
+  invite_token: string
+  rotation_is_transparent: boolean
+  status: FintechRecordStatus
   created_at: string
+  updated_at: string
 }
-
-export type AjoMemberStatus = 'active' | 'delinquent' | 'exited'
 
 export type AjoMember = {
   id: string
   group_id: string
   user_id: string
-  payout_position: number
-  status: AjoMemberStatus
+  payout_position: number | null
+  is_active: boolean
+  accepted_terms: boolean
+  kyc_verified: boolean
+  first_contribution_paid: boolean
   joined_at: string
 }
-
-export type AjoContributionStatus = 'pending' | 'paid' | 'missed'
 
 export type AjoContribution = {
   id: string
   group_id: string
   member_id: string
-  cycle: number
   amount: number
-  status: AjoContributionStatus
+  due_at: string
   paid_at: string | null
+  status: FintechPaymentStatus
+  grace_expires_at: string | null
   created_at: string
 }
-
-export type AjoPayoutStatus = 'pending' | 'paid'
 
 export type AjoPayoutSchedule = {
   id: string
   group_id: string
-  cycle: number
-  recipient_id: string
-  amount: number
-  due_date: string          // ISO date string
+  member_id: string
+  payout_order: number
+  due_at: string
   paid_at: string | null
-  status: AjoPayoutStatus
+  status: FintechPaymentStatus
   created_at: string
 }
 
-export type AjoDisputeStatus = 'open' | 'resolved' | 'dismissed'
+export type AjoDisputeStatus = 'open' | 'under_review' | 'resolved' | 'rejected'
 
 export type AjoDispute = {
   id: string
   group_id: string
-  raised_by: string
+  complainant_id: string
+  against_user_id: string | null
+  title: string
   description: string
   status: AjoDisputeStatus
+  resolution_notes: string | null
+  tracking_code: string
   created_at: string
 }
 
 // ─────────────────────────────────────────────
 // Fintech — NaijaSafe (Personal Savings)
 // ─────────────────────────────────────────────
+// Users write only names, targets and dates; every deposit and withdrawal
+// runs in an atomic function (deposit_to_flexible_savings, …).
 
 export type SafeFlexibleAccount = {
   id: string
   user_id: string
-  name: string
+  title: string
   balance: number
+  total_deposited: number
+  total_withdrawn: number
+  status: FintechRecordStatus
   created_at: string
   updated_at: string
 }
 
-export type SafeLockedStatus = 'locked' | 'matured' | 'withdrawn'
-
 export type SafeLockedSavings = {
   id: string
   user_id: string
-  name: string
-  amount: number
-  lock_until: string        // ISO date string
+  title: string
+  target_amount: number
+  current_amount: number
   interest_rate: number
-  status: SafeLockedStatus
+  /** Fraction taken from an early withdrawal (0.05 = 5%). */
+  early_withdrawal_penalty: number
+  lock_start_at: string
+  matures_at: string
+  matured_at: string | null
+  status: FintechRecordStatus
   created_at: string
+  updated_at: string
 }
 
-export type SafeGoalStatus = 'active' | 'achieved' | 'cancelled'
+export type SafeGoalStatus = 'in_progress' | 'achieved' | 'cancelled'
 
 export type SafeGoalSavings = {
   id: string
   user_id: string
-  name: string
+  title: string
   target_amount: number
   current_amount: number
   target_date: string | null  // ISO date string
@@ -511,56 +537,65 @@ export type TradeCredActivityLog = {
 // ─────────────────────────────────────────────
 // Fintech — NaijaCredit (Micro-lending)
 // ─────────────────────────────────────────────
+// Users apply (insert with the permitted columns); staff approve in the admin
+// console (admin_approve_loan disburses to the wallet with one repayment due
+// after the product's tenor); users repay with repay_loan.
 
 export type LoanProduct = {
   id: string
   name: string
   min_amount: number
   max_amount: number
-  interest_rate_pa: number
-  tenure_options: number[]  // months
-  min_tradecred_score: number
-  active: boolean
+  /** Flat percentage charged once for the tenor (not per year). */
+  interest_rate: number
+  tenor_days: number
+  is_active: boolean
   created_at: string
 }
 
-export type LoanApplicationStatus = 'pending' | 'approved' | 'rejected'
+/** enum fintech_loan_status */
+export type LoanStatus = 'pending' | 'approved' | 'rejected' | 'disbursed' | 'completed' | 'defaulted'
+
+export type LoanApplicationStatus = LoanStatus
 
 export type LoanApplication = {
   id: string
   user_id: string
-  product_id: string
-  amount: number
-  tenure_months: number
+  loan_product_id: string | null
+  requested_amount: number
+  eligible_amount: number | null
   status: LoanApplicationStatus
+  eligibility_reason: string | null
+  approved_at: string | null
+  rejected_at: string | null
   created_at: string
 }
-
-export type LoanStatus = 'pending' | 'active' | 'completed' | 'defaulted'
 
 export type Loan = {
   id: string
   application_id: string
   user_id: string
-  principal: number
-  total_interest: number
-  tenure_months: number
-  status: LoanStatus
+  principal_amount: number
+  interest_amount: number
+  total_repayable: number
+  outstanding_balance: number
   disbursed_at: string | null
+  due_at: string | null
+  status: LoanStatus
   created_at: string
 }
 
-export type RepaymentStatus = 'pending' | 'paid' | 'overdue'
+export type RepaymentStatus = FintechPaymentStatus
 
 export type LoanRepayment = {
   id: string
   loan_id: string
-  installment: number
+  user_id: string
   amount: number
-  due_date: string          // ISO date string
+  due_at: string
   paid_at: string | null
-  late_fee: number
   status: RepaymentStatus
+  penalty_amount: number
   created_at: string
 }
 

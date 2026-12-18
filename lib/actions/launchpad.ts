@@ -167,7 +167,7 @@ export async function getLaunchpadUserData(): Promise<ActionResult<LaunchpadUser
         .from('fintech_safe_goal_savings')
         .select('*')
         .eq('user_id', profile.id)
-        .eq('status', 'active')
+        .eq('status', 'in_progress')
         .order('created_at', { ascending: true })
         .limit(20),
     ])
@@ -425,8 +425,8 @@ export interface SubmitCacInput {
   business_address: string
   business_city: string
   business_state: string
-  payment_method: 'wallet' | 'paystack'
-  payment_reference?: string
+  /** The fee is paid from the Hubnovo wallet. */
+  payment_method?: 'wallet'
 }
 
 export async function submitCacApplication(
@@ -434,219 +434,32 @@ export async function submitCacApplication(
 ): Promise<ActionResult<CacApplication>> {
   try {
     const supabase = await createClient()
-    const { profile } = await resolveProfile(supabase)
+    await resolveProfile(supabase)
 
-    // Validations
-    const name1 = input.proposed_name_1.trim()
-    const name2 = input.proposed_name_2.trim()
-    if (!name1 || !name2) {
-      return { success: false, error: 'Both primary and alternative proposed business names are required.' }
+    // One transaction in the database: validates, debits the ₦5,000 fee from
+    // the wallet (ledger type cac_registration) and records the application.
+    // Status changes after this are made by staff in the admin console.
+    const { data, error } = await supabase.rpc('submit_cac_application', {
+      p_business_id: input.business_id,
+      p_proposed_name_1: input.proposed_name_1,
+      p_proposed_name_2: input.proposed_name_2,
+      p_business_nature: input.business_nature,
+      p_proprietor_full_name: input.proprietor_full_name,
+      p_proprietor_nin: input.proprietor_nin,
+      p_proprietor_phone: input.proprietor_phone,
+      p_business_address: input.business_address,
+      p_business_city: input.business_city,
+      p_business_state: input.business_state,
+    })
+
+    if (error || !data) {
+      console.error('submitCacApplication error:', error)
+      return { success: false, error: cacErrorMessage(error?.message, error?.code) }
     }
-
-    const nin = input.proprietor_nin.trim().replace(/\D/g, '')
-    if (nin.length !== 11) {
-      return { success: false, error: 'National Identification Number (NIN) must be exactly 11 digits.' }
-    }
-
-    if (!input.business_nature.trim()) {
-      return { success: false, error: 'Please describe the nature and operations of the business.' }
-    }
-
-    if (!input.proprietor_full_name.trim()) {
-      return { success: false, error: 'Proprietor full legal name is required.' }
-    }
-
-    if (!input.business_address.trim() || !input.business_state.trim()) {
-      return { success: false, error: 'Physical business address and state are required for registration.' }
-    }
-
-    const FEE = 5000 // Subsidised fee: ₦5,000
-
-    // Handle payment
-    let paymentRef = input.payment_reference || `CAC_${Date.now()}`
-    if (input.payment_method === 'wallet') {
-      const { data: wallet, error: walletError } = await supabase
-        .from('user_wallet')
-        .select('*')
-        .eq('user_id', profile.id)
-        .single()
-
-      if (walletError || !wallet) {
-        return { success: false, error: 'Could not access user wallet.' }
-      }
-
-      const balance = Number(wallet.balance ?? 0)
-      if (balance < FEE) {
-        return {
-          success: false,
-          error: `Insufficient wallet balance. You have ₦${balance.toLocaleString('en-NG')}, but the subsidised Hubnovo registration fee is ₦${FEE.toLocaleString('en-NG')}. Please fund your wallet or pay via Paystack.`,
-        }
-      }
-
-      // Debit wallet balance
-      const { error: debitError } = await supabase
-        .from('user_wallet')
-        .update({
-          balance: balance - FEE,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', wallet.id)
-
-      if (debitError) {
-        throw new Error('Failed to deduct registration fee from wallet.')
-      }
-
-      // Record transaction
-      await supabase.from('transactions').insert({
-        user_id: profile.id,
-        type: 'cac_registration',
-        amount: FEE,
-        status: 'success',
-        reference_id: paymentRef,
-        description: `Subsidised Hubnovo Registration — ${name1}`,
-      })
-    }
-
-    // Ensure business_id exists in public.businesses (satisfying foreign key constraint)
-    let validBusinessId = input.business_id
-
-    const { data: existingBiz } = await supabase
-      .from('businesses')
-      .select('id')
-      .eq('id', input.business_id)
-      .maybeSingle()
-
-    if (!existingBiz) {
-      // Find user's business or auto-create in public.businesses
-      const { data: userBiz } = await supabase
-        .from('businesses')
-        .select('id')
-        .eq('user_id', profile.id)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle()
-
-      if (userBiz) {
-        validBusinessId = userBiz.id
-      } else {
-        const { data: newBiz } = await supabase
-          .from('businesses')
-          .insert({
-            user_id: profile.id,
-            name: name1,
-            category: 'Tech, Software & Digital Services',
-            description: input.business_nature,
-            location_state: input.business_state || 'Lagos',
-            location_city: input.business_city || 'Ikeja',
-            stage: 'planning',
-            step_progress: 2,
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          })
-          .select('id')
-          .single()
-
-        if (newBiz) {
-          validBusinessId = newBiz.id
-        }
-      }
-    }
-
-    // Insert or update CAC application
-    const { data: existingApp } = await supabase
-      .from('cac_applications')
-      .select('id')
-      .eq('business_id', validBusinessId)
-      .maybeSingle()
-
-    const cacPayload = {
-      business_id: validBusinessId,
-      user_id: profile.id,
-      proposed_name_1: name1,
-      proposed_name_2: name2,
-      business_nature: input.business_nature.trim(),
-      proprietor_full_name: input.proprietor_full_name.trim(),
-      proprietor_nin: nin,
-      proprietor_phone: input.proprietor_phone.trim(),
-      business_address: input.business_address.trim(),
-      business_city: input.business_city.trim() || 'Lagos',
-      business_state: input.business_state.trim(),
-      fee_amount: FEE,
-      fee_paid: true,
-      payment_method: input.payment_method,
-      payment_reference: paymentRef,
-      status: 'submitted' as const,
-      submitted_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    }
-
-    let application: CacApplication
-    if (existingApp?.id) {
-      const { data, error } = await supabase
-        .from('cac_applications')
-        .update(cacPayload)
-        .eq('id', existingApp.id)
-        .select('*')
-        .single()
-
-      if (!error && data) {
-        application = data as CacApplication
-      } else if (
-        error &&
-        (error.code === 'PGRST205' ||
-          error.message?.includes('schema cache') ||
-          error.code === '42P01')
-      ) {
-        application = {
-          id: existingApp.id,
-          ...cacPayload,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        } as CacApplication
-      } else {
-        throw new Error(error?.message || 'Failed to update CAC application')
-      }
-    } else {
-      const { data, error } = await supabase
-        .from('cac_applications')
-        .insert({
-          ...cacPayload,
-          created_at: new Date().toISOString(),
-        })
-        .select('*')
-        .single()
-
-      if (!error && data) {
-        application = data as CacApplication
-      } else if (
-        error &&
-        (error.code === 'PGRST205' ||
-          error.message?.includes('schema cache') ||
-          error.code === '42P01')
-      ) {
-        application = {
-          id: `cac_${Date.now()}`,
-          ...cacPayload,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        } as CacApplication
-      } else {
-        throw new Error(error?.message || 'Failed to submit CAC application')
-      }
-    }
-
-    // Update business stage in businesses table
-    await supabase
-      .from('businesses')
-      .update({
-        stage: 'registered',
-        step_progress: 3, // Advances to Step 3: Digital Storefront
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', validBusinessId)
 
     revalidatePath('/app/services')
-    return { success: true, data: application }
+    revalidatePath('/app/wallet')
+    return { success: true, data: data as CacApplication }
   } catch (err: any) {
     console.error('submitCacApplication error:', err)
     return {
@@ -656,86 +469,13 @@ export async function submitCacApplication(
   }
 }
 
-// ─────────────────────────────────────────────
-// advanceCacApplicationStatus (Simulation / Admin)
-// ─────────────────────────────────────────────
-
-export async function advanceCacApplicationStatus(
-  applicationId: string,
-  newStatus: CacApplicationStatus,
-  cacRegistrationNumber?: string
-): Promise<ActionResult<CacApplication>> {
-  try {
-    const supabase = await createClient()
-    const { profile } = await resolveProfile(supabase)
-
-    const generatedBN =
-      cacRegistrationNumber || `BN ${Math.floor(1000000 + Math.random() * 9000000)}`
-
-    const updates: Partial<CacApplication> & { updated_at: string } = {
-      status: newStatus,
-      updated_at: new Date().toISOString(),
-    }
-
-    if (newStatus === 'approved') {
-      updates.cac_registration_number = generatedBN
-      updates.approved_at = new Date().toISOString()
-      updates.certificate_url = `/api/launchpad/cac-certificate?id=${applicationId}`
-
-      // Advance business to Step 3 (Storefront)
-      await supabase
-        .from('businesses')
-        .update({
-          stage: 'registered',
-          step_progress: 3,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('user_id', profile.id)
-    }
-
-    const { data, error } = await supabase
-      .from('cac_applications')
-      .update(updates)
-      .eq('id', applicationId)
-      .eq('user_id', profile.id)
-      .select('*')
-      .single()
-
-    if (!error && data) {
-      revalidatePath('/app/services')
-      return { success: true, data: data as CacApplication }
-    }
-
-    // Fallback for simulation if table is not yet in schema cache
-    const fallbackApp: CacApplication = {
-      id: applicationId,
-      business_id: 'default',
-      user_id: profile.id,
-      proposed_name_1: 'YOUR REGISTERED BUSINESS',
-      proposed_name_2: 'ALTERNATIVE ENTERPRISE',
-      business_nature: 'Commercial Operations & Trading',
-      proprietor_full_name: profile.fullname || profile.display_name,
-      proprietor_nin: '12345678901',
-      proprietor_phone: '08012345678',
-      business_address: 'Commercial Avenue',
-      business_city: 'Ikeja',
-      business_state: 'Lagos',
-      fee_amount: 5000,
-      fee_paid: true,
-      payment_method: 'wallet',
-      status: newStatus,
-      cac_registration_number: newStatus === 'approved' ? generatedBN : null,
-      approved_at: newStatus === 'approved' ? new Date().toISOString() : null,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    }
-
-    revalidatePath('/app/services')
-    return { success: true, data: fallbackApp }
-  } catch (err: any) {
-    console.error('advanceCacApplicationStatus error:', err)
-    return { success: false, error: err.message || 'Failed to advance status' }
+function cacErrorMessage(message: string | undefined, code: string | undefined): string {
+  if (code === 'PGRST202') return 'Registration is not available right now. Please try again later.'
+  if (!message) return 'Failed to submit Hubnovo registration. Please try again.'
+  if (/insufficient balance/i.test(message)) {
+    return 'Your wallet balance is below the ₦5,000 fee. Top up your wallet and try again.'
   }
+  return message
 }
 
 // ─────────────────────────────────────────────
@@ -903,55 +643,44 @@ export async function createBusinessSavingsGoal(
     }
 
     const initialDeposit = Number(input.initial_deposit ?? 0)
-
-    // Check wallet balance if initial deposit is specified
-    if (initialDeposit > 0) {
-      const { data: wallet } = await supabase
-        .from('user_wallet')
-        .select('*')
-        .eq('user_id', profile.id)
-        .single()
-
-      if (wallet && Number(wallet.balance ?? 0) >= initialDeposit) {
-        await supabase
-          .from('user_wallet')
-          .update({
-            balance: Number(wallet.balance) - initialDeposit,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', wallet.id)
-
-        await supabase.from('transactions').insert({
-          user_id: profile.id,
-          type: 'savings_deposit',
-          amount: initialDeposit,
-          status: 'success',
-          reference_id: `GOAL_INIT_${Date.now()}`,
-          description: `Initial seed deposit for ${input.name.trim()}`,
-        })
-      }
+    if (!Number.isFinite(initialDeposit) || initialDeposit < 0) {
+      return { success: false, error: 'The first deposit must be 0 or more.' }
     }
 
-    let goalId = `goal_${Date.now()}`
-    try {
-      const { data: goal, error: goalErr } = await supabase
-        .from('fintech_safe_goal_savings')
-        .insert({
-          user_id: profile.id,
-          name: input.name.trim(),
-          target_amount: input.target_amount,
-          current_amount: initialDeposit,
-          target_date: input.target_date || null,
-          status: 'active',
-        })
-        .select('id')
-        .single()
+    // Users may write only title, target and date; balances move through
+    // contribute_to_goal_savings (wallet debit + ledger row in one transaction).
+    const { data: goal, error: goalErr } = await supabase
+      .from('fintech_safe_goal_savings')
+      .insert({
+        user_id: profile.id,
+        title: input.name.trim(),
+        target_amount: input.target_amount,
+        target_date: input.target_date || null,
+      })
+      .select('id')
+      .single()
 
-      if (!goalErr && goal) {
-        goalId = goal.id
+    if (goalErr || !goal) {
+      console.error('createBusinessSavingsGoal insert error:', goalErr)
+      return { success: false, error: 'Could not create the savings goal. Please try again.' }
+    }
+    const goalId: string = goal.id
+
+    if (initialDeposit > 0) {
+      const { error: depositErr } = await supabase.rpc('contribute_to_goal_savings', {
+        p_goal_id: goalId,
+        p_amount: initialDeposit,
+      })
+      if (depositErr) {
+        console.error('createBusinessSavingsGoal deposit error:', depositErr)
+        revalidatePath('/app/fintech/safe')
+        return {
+          success: false,
+          error: /insufficient balance/i.test(depositErr.message)
+            ? 'Your goal was created, but your wallet balance is too low for the first deposit. Top up and add it from NaijaSafe.'
+            : 'Your goal was created, but the first deposit failed. You can add it from NaijaSafe.',
+        }
       }
-    } catch (goalErr) {
-      console.warn('fintech_safe_goal_savings insert non-fatal:', goalErr)
     }
 
     // Advance business step progress to Step 5 (Launch Announcement)
