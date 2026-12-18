@@ -7,6 +7,7 @@
 
 import type { createServiceClient } from '@/lib/supabase/service'
 import { parseMetadata, type PaystackTransaction } from './paystack'
+import { notify } from '@/lib/notifications/server'
 
 type Admin = ReturnType<typeof createServiceClient>
 
@@ -167,12 +168,17 @@ async function settleOrders(
 
     const sellerUserId = (order as { seller_profile?: { user_id?: string } | null }).seller_profile?.user_id
     if (sellerUserId) {
-      await admin.from('notifications').insert({
-        user_id: sellerUserId,
-        actor_id: buyerUserId,
-        type: 'marketplace_order',
-        reference_id: order.id,
-        read: false,
+      // notification_type has no marketplace value: 'system' carries the
+      // message in title/body and the destination in data.url.
+      await notify({
+        userId: sellerUserId,
+        actorId: buyerUserId,
+        type: 'system',
+        category: 'services',
+        title: 'New paid order',
+        body: `You have a new order (₦${amountNGN.toLocaleString('en-NG')}). The payment is held in escrow until the buyer confirms delivery.`,
+        referenceId: order.id,
+        url: '/app/market/orders',
       })
     }
   }

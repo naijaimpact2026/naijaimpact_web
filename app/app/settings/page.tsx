@@ -5,9 +5,9 @@ import { hasWalletPin } from '@/lib/wallet-pin'
 
 export const metadata = { title: 'Settings — HubNovo' }
 
-export default async function SettingsPage()
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> })
 {
-    const { authUser, profile } = await getCurrentUser()
+    const [{ authUser, profile }, { tab }] = await Promise.all([getCurrentUser(), searchParams])
 
     if (!authUser) redirect('/auth/login')
     if (!profile) redirect('/auth/login')
@@ -22,7 +22,7 @@ export default async function SettingsPage()
                     Manage your profile, security, privacy, and notifications
                 </p>
             </div>
-            <SettingsTabs user={profile} hasPin={hasPin} />
+            <SettingsTabs user={profile} hasPin={hasPin} initialTab={tab} />
         </div>
     )
 }

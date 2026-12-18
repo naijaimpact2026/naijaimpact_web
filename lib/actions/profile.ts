@@ -57,12 +57,19 @@ const updatePrivacySchema = z.object({
   is_private: z.boolean(),
 })
 
-const updateNotificationsSchema = z.object({
-  notifications_follows: z.boolean(),
-  notifications_reactions: z.boolean(),
-  notifications_comments: z.boolean(),
-  notifications_mentions: z.boolean(),
-})
+// Any subset of the switches; only the ones given are changed.
+const updateNotificationsSchema = z
+  .object({
+    notifications_follows: z.boolean(),
+    notifications_reactions: z.boolean(),
+    notifications_comments: z.boolean(),
+    notifications_mentions: z.boolean(),
+    notifications_email: z.boolean(),
+  })
+  .partial()
+  .refine((value) => Object.keys(value).length > 0)
+
+export type NotificationSettingsUpdate = z.infer<typeof updateNotificationsSchema>
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -362,14 +369,10 @@ export async function updatePrivacy(formData: {
 }
 
 /**
- * Updates notification preference toggles for the current user.
+ * Updates notification switches for the current user: the four topics and
+ * notification emails (notifications_email). Pass only the ones to change.
  */
-export async function updateNotifications(formData: {
-  notifications_follows: boolean
-  notifications_reactions: boolean
-  notifications_comments: boolean
-  notifications_mentions: boolean
-}): Promise<ActionResult> {
+export async function updateNotifications(formData: NotificationSettingsUpdate): Promise<ActionResult> {
   const supabase = await createClient()
 
   const {
@@ -398,7 +401,9 @@ export async function updateNotifications(formData: {
     return { success: false, error: 'Failed to update notification settings.' }
   }
 
-  revalidatePath('/app/settings')
+  // The app layout passes the topic switches to the pop-ups; settings and
+  // the notifications page show them.
+  revalidatePath('/app', 'layout')
 
   return { success: true }
 }

@@ -12,6 +12,7 @@
 import type { createServiceClient } from '@/lib/supabase/service'
 import { parseMetadata, type PaystackTransaction } from './paystack'
 import { settleSuccessfulCharge, verifiedPayer } from './settle'
+import { notify } from '@/lib/notifications/server'
 
 type Admin = ReturnType<typeof createServiceClient>
 
@@ -95,12 +96,15 @@ async function completeDonation(
   }
 
   if (campaign.user_id !== donorId) {
-    await admin.from('notifications').insert({
-      user_id: campaign.user_id,
-      actor_id: donorId,
+    await notify({
+      userId: campaign.user_id,
+      actorId: donorId,
       type: 'funding_contribution',
-      reference_id: p.campaignId,
-      read: false,
+      category: 'funds',
+      title: 'New contribution',
+      body: `Someone contributed ₦${p.amountNGN.toLocaleString('en-NG')} to "${campaign.title}".`,
+      referenceId: p.campaignId,
+      referenceType: 'funding',
     })
   }
   return { ...base, outcome: 'done' }

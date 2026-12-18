@@ -6,7 +6,6 @@ import {
     ShieldCheck,
     Building2,
     MapPin,
-    CreditCard,
     Wallet,
     ArrowRight,
     ArrowLeft,
@@ -79,7 +78,8 @@ export default function CacRegistrationModal({
     const [address, setAddress] = useState('')
     const [city, setCity] = useState('')
     const [state, setState] = useState('Lagos')
-    const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'paystack'>('wallet')
+    // The fee is paid from the wallet; top up first if it's short.
+    const paymentMethod = 'wallet' as const
 
     // Pre-populate when business profile exists
     useEffect(() => {
@@ -517,18 +517,10 @@ export default function CacRegistrationModal({
                             {/* Payment Method Selector */}
                             <div className="space-y-2">
                                 <label className="block text-xs font-bold text-foreground">
-                                    Select Payment Method
+                                    Payment
                                 </label>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                    <button
-                                        type="button"
-                                        onClick={() => setPaymentMethod('wallet')}
-                                        className={`p-3 rounded-xl border text-left flex items-start gap-3 transition-all cursor-pointer ${
-                                            paymentMethod === 'wallet'
-                                                ? 'border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500'
-                                                : 'border-border hover:bg-muted/40'
-                                        }`}
-                                    >
+                                <div className="grid grid-cols-1 gap-2.5">
+                                    <div className="p-3 rounded-xl border text-left flex items-start gap-3 border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500">
                                         <div className="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
                                             <Wallet className="w-4 h-4" />
                                         </div>
@@ -541,30 +533,7 @@ export default function CacRegistrationModal({
                                                 Balance: ₦{walletBalance.toLocaleString('en-NG')}
                                             </span>
                                         </div>
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        onClick={() => setPaymentMethod('paystack')}
-                                        className={`p-3 rounded-xl border text-left flex items-start gap-3 transition-all cursor-pointer ${
-                                            paymentMethod === 'paystack'
-                                                ? 'border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500'
-                                                : 'border-border hover:bg-muted/40'
-                                        }`}
-                                    >
-                                        <div className="w-8 h-8 rounded-lg bg-blue-500/15 text-blue-500 flex items-center justify-center shrink-0">
-                                            <CreditCard className="w-4 h-4" />
-                                        </div>
-                                        <div className="flex-1 min-w-0">
-                                            <div className="flex items-center justify-between">
-                                                <span className="text-xs font-bold text-foreground">Card / Paystack</span>
-                                                {paymentMethod === 'paystack' && <Check className="w-3.5 h-3.5 text-emerald-500" />}
-                                            </div>
-                                            <span className="text-[11px] text-muted-foreground block mt-0.5">
-                                                Instant Bank Transfer / Card
-                                            </span>
-                                        </div>
-                                    </button>
+                                    </div>
                                 </div>
 
                                 {paymentMethod === 'wallet' && walletBalance < SUBSIDIZED_FEE && (
