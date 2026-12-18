@@ -14,22 +14,27 @@ interface Props
     mode: 'join' | 'edit'
     initialState?: string | null
     initialAvatar?: AvatarConfig | null
+    /** Category picker (e.g. the Artisan trade), when the competition ranks by category. */
+    categories?: { label: string; options: string[] } | null
+    initialCategory?: string | null
     onDone?: () => void
 }
 
 /** Join form: pick a character + your state (for state leaderboards). Also used to edit. */
-export default function JoinCompetitionCard({ competitionId, themeColor, mode, initialState, initialAvatar, onDone }: Props)
+export default function JoinCompetitionCard({ competitionId, themeColor, mode, initialState, initialAvatar, categories, initialCategory, onDone }: Props)
 {
     const router = useRouter()
     const [character, setCharacter] = useState(normalizeAvatar(initialAvatar).character)
     const [state, setState] = useState(initialState ?? '')
+    const [category, setCategory] = useState(initialCategory ?? '')
     const [pending, startTransition] = useTransition()
 
     function submit()
     {
         startTransition(async () =>
         {
-            const input = { competitionId, state: state || null, avatar: { character } }
+            if (categories && !category) { toast.error(`Choose ${categories.label.toLowerCase()}.`); return }
+            const input = { competitionId, state: state || null, avatar: { character }, ...(categories ? { category } : {}) }
             const res = mode === 'join' ? await joinCompetition(input) : await updateParticipant(input)
             if (!res.ok) { toast.error(res.error); return }
             toast.success(mode === 'join' ? 'You’re in! Start your first mission.' : 'Saved.')
@@ -59,6 +64,19 @@ export default function JoinCompetitionCard({ competitionId, themeColor, mode, i
                     ))}
                 </div>
             </div>
+            {categories && (
+                <label className="block">
+                    <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">{categories.label} (for the leaderboard by trade)</span>
+                    <select
+                        value={category}
+                        onChange={(e) => setCategory(e.target.value)}
+                        className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground"
+                    >
+                        <option value="">Choose…</option>
+                        {categories.options.map((o) => <option key={o} value={o}>{o}</option>)}
+                    </select>
+                </label>
+            )}
             <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">Your state (for the state leaderboard)</span>
                 <select

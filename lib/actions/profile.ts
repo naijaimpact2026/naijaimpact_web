@@ -12,23 +12,29 @@ import { rateLimit, RATE_LIMITED } from '@/lib/rate-limit'
 
 // ─── Validation schemas ───────────────────────────────────────────────────────
 
+const usernameSchema = z
+  .string()
+  .trim()
+  .min(3, 'Username must be at least 3 characters')
+  .max(30, 'Username must be 30 characters or fewer')
+  .regex(
+    /^[a-zA-Z0-9_]+$/,
+    'Username may only contain letters, numbers, and underscores',
+  )
+  .refine((v) => !v.toLowerCase().startsWith('user_'), {
+    message: 'Username cannot start with "user_". Please choose a personalized username.',
+  })
+  .transform((v) => v.toLowerCase())
+
+/** Days between username changes. Enforced by the users_enforce_username_change trigger. */
+const USERNAME_COOLDOWN_DAYS = 30
+
 const onboardingSchema = z.object({
   display_name: z
     .string()
     .min(1, 'Display name is required')
     .max(50, 'Display name must be 50 characters or fewer'),
-  username: z
-    .string()
-    .min(3, 'Username must be at least 3 characters')
-    .max(30, 'Username must be 30 characters or fewer')
-    .regex(
-      /^[a-zA-Z0-9_]+$/,
-      'Username may only contain letters, numbers, and underscores',
-    )
-    .refine((v) => !v.toLowerCase().startsWith('user_'), {
-      message: 'Username cannot start with "user_". Please choose a personalized username.',
-    })
-    .transform((v) => v.toLowerCase()),
+  username: usernameSchema,
   bio: z
     .string()
     .max(160, 'Bio must be 160 characters or fewer')
@@ -306,6 +312,85 @@ export async function updateProfile(formData: {
   revalidatePath('/app/settings')
 
   return { success: true }
+}
+
+/**
+ * Changes the current user's username: once every USERNAME_COOLDOWN_DAYS.
+ * The database trigger enforces the cooldown and records the old username
+ * (so /app/profile/<old> redirects); this checks first for friendly errors.
+ */
+export async function changeUsername(formData: {
+  username: string
+}): Promise<ActionResult<{ username: string }>> {
+  const { authUser, profile } = await getCurrentUser()
+  if (!authUser || !profile) {
+    return { success: false, error: 'You must be signed in to change your username.' }
+  }
+
+  if (!(await rateLimit(`username-change:${profile.id}`, 10, 3600))) return { success: false, error: RATE_LIMITED }
+
+  const parsed = usernameSchema.safeParse(formData.username)
+  if (!parsed.success) {
+    return { success: false, error: parsed.error.errors[0]?.message ?? 'Invalid username.' }
+  }
+  const username = parsed.data
+
+  if (username === profile.username?.toLowerCase()) {
+    return { success: false, error: 'That’s already your username.' }
+  }
+
+  const nextAllowed = nextUsernameChangeAt(profile.username_changed_at)
+  if (nextAllowed) {
+    return { success: false, error: `You can change your username again on ${formatChangeDate(nextAllowed)}.` }
+  }
+
+  const db = createServiceClient()
+  const { data: taken, error: lookupError } = await db
+    .from('users')
+    .select('id')
+    // Case-insensitive exact match: escape "_", which ilike treats as a wildcard.
+    .ilike('username', username.replace(/_/g, '\\_'))
+    .neq('id', profile.id)
+    .maybeSingle()
+
+  if (lookupError) {
+    console.error('changeUsername lookup error:', lookupError)
+    return { success: false, error: 'Unable to check username availability.' }
+  }
+  if (taken) {
+    return { success: false, error: 'That username is already taken. Please choose another.' }
+  }
+
+  const { error: updateError } = await db
+    .from('users')
+    .update({ username, updated_at: new Date().toISOString() })
+    .eq('id', profile.id)
+
+  if (updateError) {
+    if (updateError.code === '23505') {
+      return { success: false, error: 'That username is already taken. Please choose another.' }
+    }
+    if (updateError.message.includes('username_cooldown')) {
+      return { success: false, error: `You can only change your username once every ${USERNAME_COOLDOWN_DAYS} days.` }
+    }
+    console.error('changeUsername update error:', updateError)
+    return { success: false, error: 'Failed to change your username. Please try again.' }
+  }
+
+  revalidatePath('/app', 'layout')
+
+  return { success: true, data: { username } }
+}
+
+/** When the user may next change their username, or null if they can now. */
+function nextUsernameChangeAt(changedAt: string | null | undefined): Date | null {
+  if (!changedAt) return null
+  const next = new Date(new Date(changedAt).getTime() + USERNAME_COOLDOWN_DAYS * 24 * 60 * 60 * 1000)
+  return next.getTime() > Date.now() ? next : null
+}
+
+function formatChangeDate(d: Date) {
+  return d.toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Lagos' })
 }
 
 /**

@@ -160,8 +160,23 @@ export function isSeasonOpen(c: Pick<Competition, 'status' | 'season_start' | 's
 /** Display name for "H-Points" (stored in users.impact_points). */
 export const POINTS_LABEL = 'H-Points'
 
-export const PROOF_CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] as const
+export const PROOF_CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'video/mp4', 'video/quicktime', 'video/webm'] as const
 export const PROOF_MAX_BYTES = 10 * 1024 * 1024
+/** Videos (e.g. customer testimonials) may be larger. */
+export const PROOF_MAX_VIDEO_BYTES = 50 * 1024 * 1024
+export const proofMaxBytes = (contentType: string) => (contentType.startsWith('video/') ? PROOF_MAX_VIDEO_BYTES : PROOF_MAX_BYTES)
+
+/** Fixed category lists for competitions that rank by category (participants.category). */
+export const COMPETITION_CATEGORIES: Record<string, { label: string; options: string[] }> = {
+    artisan: {
+        label: 'Your trade',
+        options: [
+            'Tailoring & Fashion', 'Hair & Beauty', 'Plumbing', 'Electrical', 'Carpentry & Furniture', 'Welding & Fabrication',
+            'Painting & Decoration', 'Building & Masonry', 'Auto Mechanic', 'Phone & Electronics Repair', 'Catering & Baking',
+            'Cleaning & Laundry', 'Other',
+        ],
+    },
+}
 
 export const NIGERIAN_STATES = [
     'Abia', 'Adamawa', 'Akwa Ibom', 'Anambra', 'Bauchi', 'Bayelsa', 'Benue', 'Borno', 'Cross River',

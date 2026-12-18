@@ -62,9 +62,11 @@ const inp = 'w-full px-4 py-3 rounded-2xl border border-border bg-card text-sm f
 interface Props
 {
     categories: ServiceCategory[]
+    /** Preselect the listing type (e.g. ?type=service from the Artisan Competition). */
+    initialType?: NmListingType
 }
 
-export default function CreateListingForm({ categories }: Props)
+export default function CreateListingForm({ categories, initialType }: Props)
 {
     const router = useRouter()
     const [step, setStep] = useState(1)
@@ -76,7 +78,7 @@ export default function CreateListingForm({ categories }: Props)
     const { register, handleSubmit, formState: { errors }, watch } = useForm<FormValues>({
         resolver: zodResolver(schema),
         defaultValues: {
-            listing_type: 'product',
+            listing_type: initialType ?? 'product',
             negotiable: false,
             stock: 1,
             delivery_option: 'pickup',

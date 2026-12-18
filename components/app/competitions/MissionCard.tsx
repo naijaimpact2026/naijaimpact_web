@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import {
     ArrowRight,
     BookOpen,
+    Briefcase,
     CheckCircle2,
     Clock,
     ExternalLink,
@@ -26,6 +27,7 @@ import { checkInMission, claimMission } from '@/lib/actions/competitions'
 import type { MissionView } from '@/lib/competitions/config'
 import ProofDialog from './ProofDialog'
 import SellerGuideModal from './SellerGuideModal'
+import ArtisanGuideModal from './ArtisanGuideModal'
 
 interface Props
 {
@@ -45,7 +47,9 @@ interface MissionActionConfig
 {
     label: string
     href?: string
+    /** Opens a guide modal (the check-in is claimed from inside it). */
     isGuide?: boolean
+    guide?: 'seller' | 'artisan'
     icon: React.ComponentType<{ className?: string }>
 }
 
@@ -58,6 +62,18 @@ const MISSION_ACTIONS: Record<string, MissionActionConfig> = {
     ten_deliveries: { label: 'Manage Orders', href: '/app/market/orders', icon: Truck },
     five_star: { label: 'My Reviews', href: '/app/market/stores', icon: Star },
     go_live: { label: 'Open Studio', href: '/app/modushive/studio', icon: Radio },
+    // Artisan Competition
+    artisan_profile: { label: 'Create a service', href: '/app/market/create?type=service', icon: PlusCircle },
+    work_photos: { label: 'My services', href: '/app/market/stores', icon: Store },
+    three_services: { label: 'Add a service', href: '/app/market/create?type=service', icon: PlusCircle },
+    artisan_guide: { label: 'Read Artisan Guide', isGuide: true, guide: 'artisan', icon: BookOpen },
+    first_quote: { label: 'Job requests', href: '/app/artisans/jobs', icon: Briefcase },
+    first_job: { label: 'My jobs', href: '/app/artisans/jobs', icon: Briefcase },
+    five_customers: { label: 'My jobs', href: '/app/artisans/jobs', icon: Briefcase },
+    fifteen_customers: { label: 'My jobs', href: '/app/artisans/jobs', icon: Briefcase },
+    three_reviews: { label: 'My services', href: '/app/market/stores', icon: Star },
+    ten_reviews: { label: 'My services', href: '/app/market/stores', icon: Star },
+    show_craft_live: { label: 'Open Studio', href: '/app/modushive/studio', icon: Radio },
 }
 
 export default function MissionCard({ mission, joined, seasonOpen, themeColor }: Props)
@@ -109,7 +125,7 @@ export default function MissionCard({ mission, joined, seasonOpen, themeColor }:
         )
     } else if (mission.verification === 'checkin')
     {
-        cta = mission.key === 'seller_guide' ? (
+        cta = actionConfig?.isGuide ? (
             <button
                 type="button"
                 onClick={() => setGuideOpen(true)}
@@ -197,7 +213,17 @@ export default function MissionCard({ mission, joined, seasonOpen, themeColor }:
                 </div>
             )}
             {mission.verification === 'proof' && <ProofDialog mission={mission} open={proofOpen} onOpenChange={setProofOpen} />}
-            {actionConfig?.isGuide && (
+            {actionConfig?.isGuide && actionConfig.guide === 'artisan' && (
+                <ArtisanGuideModal
+                    open={guideOpen}
+                    onOpenChange={setGuideOpen}
+                    missionId={mission.id}
+                    isCompleted={mission.completed}
+                    themeColor={themeColor}
+                    xp={mission.xp}
+                />
+            )}
+            {actionConfig?.isGuide && actionConfig.guide !== 'artisan' && (
                 <SellerGuideModal
                     open={guideOpen}
                     onOpenChange={setGuideOpen}

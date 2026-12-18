@@ -11,17 +11,21 @@ interface Props
     states: string[]
     activeState: string | null
     showStateFilter: boolean
+    /** Trades / categories present, when the competition ranks by category. */
+    categories?: string[]
+    activeCategory?: string | null
+    categoryLabel?: string
 }
 
 const PODIUM = ['text-amber-500', 'text-slate-400', 'text-orange-600']
 
-export default function Leaderboard({ entries, meId, basePath, states, activeState, showStateFilter }: Props)
+export default function Leaderboard({ entries, meId, basePath, states, activeState, showStateFilter, categories = [], activeCategory = null, categoryLabel = 'Category' }: Props)
 {
     return (
         <div className="rounded-3xl border border-border bg-card p-4 shadow-sm">
             <div className="flex items-center justify-between gap-2">
                 <h2 className="flex items-center gap-2 text-base font-bold text-foreground"><Crown className="h-4 w-4 text-amber-500" /> Leaderboard</h2>
-                {activeState && <span className="text-xs font-semibold text-muted-foreground">{activeState}</span>}
+                {(activeState || activeCategory) && <span className="text-xs font-semibold text-muted-foreground">{activeState ?? activeCategory}</span>}
             </div>
 
             {showStateFilter && states.length > 0 && (
@@ -29,7 +33,7 @@ export default function Leaderboard({ entries, meId, basePath, states, activeSta
                     <Link
                         href={basePath}
                         scroll={false}
-                        className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${!activeState ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground hover:text-foreground'}`}
+                        className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${!activeState && !activeCategory ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground hover:text-foreground'}`}
                     >
                         Nigeria
                     </Link>
@@ -41,6 +45,22 @@ export default function Leaderboard({ entries, meId, basePath, states, activeSta
                             className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${activeState === s ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground hover:text-foreground'}`}
                         >
                             {s}
+                        </Link>
+                    ))}
+                </div>
+            )}
+
+            {categories.length > 0 && (
+                <div className="-mx-1 mt-2 flex items-center gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+                    <span className="shrink-0 text-[11px] font-bold text-muted-foreground">{categoryLabel}:</span>
+                    {categories.map((c) => (
+                        <Link
+                            key={c}
+                            href={`${basePath}?trade=${encodeURIComponent(c)}`}
+                            scroll={false}
+                            className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${activeCategory === c ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground hover:text-foreground'}`}
+                        >
+                            {c}
                         </Link>
                     ))}
                 </div>

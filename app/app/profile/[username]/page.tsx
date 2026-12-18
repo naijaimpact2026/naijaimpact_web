@@ -10,9 +10,27 @@ import ProfileBadges from '@/components/app/profile/ProfileBadges'
 import ProfileFeaturedLink from '@/components/app/profile/ProfileFeaturedLink'
 import ProfileQuote from '@/components/app/profile/ProfileQuote'
 import { UserX } from 'lucide-react'
+import { redirect } from 'next/navigation'
+import { createServiceClient } from '@/lib/supabase/service'
 import type { User } from '@/lib/types'
 
 export const dynamic = 'force-dynamic'
+
+/** The current username of whoever most recently gave up `oldUsername`, if any. */
+async function currentUsernameFor(oldUsername: string): Promise<string | null>
+{
+    const db = createServiceClient()
+    const { data: past } = await db
+        .from('username_history')
+        .select('user_id')
+        .eq('old_username', oldUsername.toLowerCase())
+        .order('changed_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+    if (!past) return null
+    const { data: user } = await db.from('users').select('username').eq('id', past.user_id).maybeSingle()
+    return user?.username && user.username.toLowerCase() !== oldUsername.toLowerCase() ? user.username : null
+}
 
 interface ProfilePageProps
 {
@@ -37,9 +55,12 @@ export default async function ProfilePage({ params }: ProfilePageProps)
     // Public columns only (no email): another user's profile goes to the browser.
     const profile = profileRow as unknown as User | null
 
-    // 6.2: Not found → render friendly 404 message
+    // 6.2: Not found → an old username redirects to the new one, else a friendly 404
     if (profileError || !profile)
     {
+        const renamedTo = await currentUsernameFor(username)
+        if (renamedTo) redirect(`/app/profile/${renamedTo}`)
+
         return (
             <main className="max-w-xl mx-auto px-4 py-16 flex flex-col items-center justify-center text-center gap-4">
                 <div className="h-20 w-20 rounded-full bg-muted flex items-center justify-center">
