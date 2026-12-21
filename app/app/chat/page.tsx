@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { Chat } from 'stream-chat-react'
 import type { Channel } from 'stream-chat'
 import { MessageCircle, Users, Search, UserPlus, UserCheck, Loader2, Plus, Sparkles, MessagesSquare, Ban, ShieldCheck, ShieldAlert } from 'lucide-react'
+import PromoVideo from '@/components/promo/PromoVideo'
 import { useChatClient } from '@/components/app/ChatProvider'
 import CreateGroupChatModal from '@/components/app/chat/CreateGroupChatModal'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -52,19 +53,11 @@ function ChatEmptyState({ onFindPeople }: { onFindPeople: () => void })
 {
     return (
         <div className="flex flex-col items-center justify-center h-full min-h-[55vh] px-8 text-center gap-5 bg-card">
-            <div className="relative w-24 h-24 mb-2">
-                <div className="absolute inset-0 rounded-full bg-primary/10 animate-ping opacity-30" />
-                <div className="absolute inset-2 rounded-full bg-primary/10 animate-pulse" />
-                <div className="relative z-10 w-full h-full rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center">
-                    <MessagesSquare className="w-10 h-10 text-primary" strokeWidth={1.5} />
-                </div>
-                <span className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-primary/20 border border-card flex items-center justify-center animate-bounce delay-75">
-                    <MessageCircle className="w-3.5 h-3.5 text-primary" />
-                </span>
-                <span className="absolute -bottom-1 -left-1 w-5 h-5 rounded-full bg-amber-500/20 border border-card animate-bounce delay-150 flex items-center justify-center">
-                    <Sparkles className="w-3 h-3 text-amber-500 dark:text-amber-400" />
-                </span>
-            </div>
+            <PromoVideo
+                name="chat-messaging"
+                label="Chat and messaging on Hubnovo"
+                className="w-full max-w-md aspect-video rounded-2xl border border-border/70 shadow-sm"
+            />
             <div className="space-y-1.5">
                 <h3 className="font-black text-lg text-foreground">No conversations yet</h3>
                 <p className="text-sm text-muted-foreground max-w-xs">

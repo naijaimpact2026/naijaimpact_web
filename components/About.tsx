@@ -1,4 +1,4 @@
-import Image from 'next/image'
+import PromoVideo from '@/components/promo/PromoVideo'
 import { MapPin } from 'lucide-react'
 
 export default function About() {
@@ -17,14 +17,8 @@ export default function About() {
         </div>
 
         <div className="relative aspect-[16/10] overflow-hidden rounded-3xl border border-line bg-mist">
-          <Image
-            src="/images/landing/about-innovators.jpg"
-            alt="Nigerian innovators, creators and entrepreneurs working together"
-            fill
-            sizes="(min-width: 1024px) 600px, 100vw"
-            className="object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+          <PromoVideo name="brand-story" label="Africa has a story to tell: the Hubnovo story" className="absolute inset-0" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
           <span className="absolute bottom-5 left-5 inline-flex items-center gap-1.5 rounded-full bg-brand px-3 py-1 text-xs font-bold uppercase tracking-wider text-white">
             <MapPin className="h-3.5 w-3.5" /> All 36 States & FCT
           </span>

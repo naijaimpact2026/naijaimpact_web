@@ -1,5 +1,6 @@
 'use client'
 
+import { PromoVideoBanner } from '@/components/promo/PromoVideo'
 import { useState, useCallback } from 'react'
 import Link from 'next/link'
 import {
@@ -207,6 +208,14 @@ export default function JobsMarketClient({
     <div className="w-full space-y-6 px-4 py-6 sm:px-6 lg:px-8">
       {/* ══ HERO BANNER SLIDER ═════════════════════════════════════ */}
       <JobsHeroCarousel />
+
+      <PromoVideoBanner
+        name="jobs-career"
+        storageKey="jobs"
+        eyebrow="Jobs & Careers"
+        title="Your next role could be one tap away."
+        body="Browse vacancies, pick up gigs and freelance work, and track every application in one place."
+      />
 
       {/* ══ NAVIGATION TABS ═════════════════════════════════════════ */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-3">
