@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { toast } from '@/components/toast'
 import { createVideoUpload, finalizeVideoUpload } from '@/lib/actions/modushive'
 import { ALLOWED_VIDEO_TYPES, formatBytes, formatDuration } from '@/lib/modushive/config'
+import { isAutoTitle } from '@/lib/modushive/titles'
 
 interface UploadFormProps
 {
@@ -95,13 +96,21 @@ export default function UploadForm({ maxBytes, maxDurationS }: UploadFormProps)
 
         setFile(next)
         setDuration(seconds)
-        if (!title) setTitle(next.name.replace(/\.[^.]+$/, '').slice(0, 120))
+        // Only use the file name as a starting title when it reads like one ("Adire class"),
+        // never phone/camera names like "IMG_1626" or "copy_E57B5BF5-…".
+        const fromName = next.name.replace(/\.[^.]+$/, '').slice(0, 120)
+        if (!title && !isAutoTitle(fromName)) setTitle(fromName)
     }
 
     async function handleSubmit(e: React.FormEvent)
     {
         e.preventDefault()
         if (!file || busy) return
+        if (isAutoTitle(title))
+        {
+            toast.warning('Give your video a proper title, not the file name.')
+            return
+        }
 
         setPhase('uploading')
         setProgress(0)

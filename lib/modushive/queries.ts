@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 import { getThumbnailUrl, isMuxConfigured } from './mux'
 import { syncLiveStream, syncVideo } from './sync'
+import { cleanVideoTitle } from './titles'
 import type { LiveStream, LiveStreamWithHost, Video, VideoOwner, VideoWithOwner } from '@/lib/types'
 
 /**
@@ -23,6 +24,8 @@ async function withThumbnails(rows: VideoRow[]): Promise<VideoWithOwner[]>
     const canSign = isMuxConfigured()
     return Promise.all(rows.map(async (v) => ({
         ...v,
+        // File-name titles ("copy_E57B…", "IMG_1626") are shown as a readable title instead.
+        title: cleanVideoTitle(v.title, v.description, v.owner?.display_name ?? v.owner?.username),
         thumbnail_url: canSign && v.status === 'ready'
             ? await getThumbnailUrl(v.playback_id, v.playback_policy, { time: 1 })
             : null,
@@ -60,7 +63,9 @@ export async function listMyPendingVideos(ownerId: string, db?: SupabaseClient):
     const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
     const active = (data as Video[]).filter((v) => !(v.status === 'uploading' && v.created_at < oneDayAgo))
     const synced = await Promise.all(active.map(syncVideo))
-    return synced.filter((v) => v.status !== 'ready')
+    return synced
+        .filter((v) => v.status !== 'ready')
+        .map((v) => ({ ...v, title: cleanVideoTitle(v.title, v.description) }))
 }
 
 export async function getVideo(id: string, db?: SupabaseClient): Promise<VideoWithOwner | null>

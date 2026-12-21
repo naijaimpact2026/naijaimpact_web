@@ -10,7 +10,7 @@ import { presignDownload } from '@/lib/modushive/r2'
 import { getCloudflareLiveInputVideos } from '@/lib/modushive/cloudflare'
 import { normalizeRole } from '@/lib/modushive/config'
 import MuxVideoPlayer from '@/components/app/modushive/MuxVideoPlayer'
-import { DeleteVideoButton } from '@/components/app/modushive/VideoActions'
+import { DeleteVideoButton, EditVideoButton } from '@/components/app/modushive/VideoActions'
 import AttachRecordingButton from '@/components/app/modushive/AttachRecordingButton'
 import MinimizeButton from '@/components/app/modushive/MinimizeButton'
 import type { MiniPlayerState } from '@/components/app/modushive/MiniPlayerContext'
@@ -134,6 +134,7 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
                                 className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted transition-colors shadow-sm"
                             />
                         )}
+                        {isOwner && <EditVideoButton videoId={video.id} title={video.title} description={video.description} />}
                         {canDelete && <DeleteVideoButton videoId={video.id} redirectTo="/app/modushive" />}
                     </div>
                 </div>
