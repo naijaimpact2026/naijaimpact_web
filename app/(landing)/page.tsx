@@ -1,6 +1,7 @@
 import Header from '@/components/Header'
 import Hero from '@/components/Hero'
 import FeatureShowcase from '@/components/FeatureShowcase'
+import VideoTour from '@/components/VideoTour'
 import HowItWorks from '@/components/HowItWorks'
 import Features from '@/components/Features'
 import Reviews from '@/components/Reviews'
@@ -43,6 +44,7 @@ export default async function Home({ searchParams }: HomePageProps) {
       <Header />
       <Hero />
       <FeatureShowcase />
+      <VideoTour />
       <HowItWorks />
       <Features />
       <Reviews />

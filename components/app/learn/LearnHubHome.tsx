@@ -1,6 +1,7 @@
 
 'use client'
 
+import { PromoVideoBanner } from '@/components/promo/PromoVideo'
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -861,6 +862,15 @@ export default function LearnHubHome({
             <main className="mx-auto max-w-[1600px] px-4 py-8 sm:px-6 lg:px-8">
                 <div className="flex gap-6 items-start">
                 <div className="flex-1 min-w-0">
+
+                <PromoVideoBanner
+                    name="learn"
+                    storageKey="learn"
+                    eyebrow="Learn"
+                    title="Every expert began with a first lesson."
+                    body="Pick a course, learn on your phone at your own pace and earn a certificate when you finish."
+                    className="mb-8"
+                />
 
                 {/* View navigation */}
 

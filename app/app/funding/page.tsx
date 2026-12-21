@@ -1,3 +1,4 @@
+import { PromoVideoBanner } from '@/components/promo/PromoVideo'
 import Link from 'next/link'
 import {
   fetchCampaigns,
@@ -82,6 +83,14 @@ async function _PreservedFundingPage({ searchParams }: FundingPageProps) {
 
   return (
     <main className="max-w-6xl mx-auto px-4 py-6 space-y-6">
+      <PromoVideoBanner
+        name="business-launchpad"
+        storageKey="business-launchpad"
+        eyebrow="Business Launchpad"
+        title="Turn your idea into something real."
+        body="Start a campaign, rally backers and raise the naira you need to launch."
+      />
+
       {/* ── Hero Banner (Matching Hubnovo Brand Theme) ── */}
       <div
         className="relative overflow-hidden rounded-3xl p-5 sm:p-6 lg:p-7 text-white shadow-xl border border-white/10"

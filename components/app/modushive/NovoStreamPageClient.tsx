@@ -1,5 +1,6 @@
 'use client'
 
+import { PromoVideoBanner } from '@/components/promo/PromoVideo'
 import React, { useState } from 'react'
 import Link from 'next/link'
 import {
@@ -83,6 +84,14 @@ export default function NovoStreamPageClient({
 
     return (
         <div className="w-full space-y-6">
+            <PromoVideoBanner
+                name="novolive"
+                storageKey="novolive"
+                eyebrow="NovoLive"
+                title="Your world. Live."
+                body="Musicians, educators and entertainers go live here: run a free public stream or a paid mini-class."
+            />
+
             {/* Top Sub-Header / Search & Action Bar */}
             <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-border/70 bg-card/60 p-3 sm:p-4 backdrop-blur-xl shadow-sm">
                 {/* Dynamic Search Bar */}
