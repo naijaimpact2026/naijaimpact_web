@@ -11,6 +11,7 @@ import { UnreadCountProvider, useUnreadCount } from './UnreadCountContext'
 import NotificationListener from './NotificationListener'
 import NotificationPopups from './notifications/NotificationPopups'
 import ChatProvider from './ChatProvider'
+import CallProvider from './calls/CallProvider'
 import { disconnectChatUser } from '@/lib/stream'
 import SignOutPromptModal, { type SignOutFeedback } from './SignOutPromptModal'
 import { recordSignOutFeedback } from '@/lib/actions/auth'
@@ -157,9 +158,11 @@ export default function AppShell({ children, user, initialNotificationCount = 0 
                 />
             )}
             <ChatProvider>
-                <MiniPlayerProvider>
-                    <AppShellInner user={user}>{children}</AppShellInner>
-                </MiniPlayerProvider>
+                <CallProvider>
+                    <MiniPlayerProvider>
+                        <AppShellInner user={user}>{children}</AppShellInner>
+                    </MiniPlayerProvider>
+                </CallProvider>
             </ChatProvider>
         </UnreadCountProvider>
     )
