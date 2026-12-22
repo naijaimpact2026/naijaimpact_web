@@ -65,10 +65,24 @@ export async function requestMedia(devices: MediaDevice[]): Promise<MediaResult>
             return mic.ok ? cam : mic
         }
         console.warn('[calls] getUserMedia failed', e)
-        const failed: MediaProblem = { ok: false, reason: classify(e), device: wantCam ? 'camera' : 'microphone' }
+        const device: MediaDevice = wantCam ? 'camera' : 'microphone'
+        let reason = classify(e)
+        // Chrome says the site is allowed, yet access was refused: only the
+        // operating system can do that (macOS/Windows privacy settings).
+        if (reason === 'blocked' && (await sitePermission(device)) === 'granted') reason = 'system'
+        const failed: MediaProblem = { ok: false, reason, device }
         setProblem(failed)
         return failed
     }
+}
+
+async function sitePermission(device: MediaDevice): Promise<PermissionState | null>
+{
+    try
+    {
+        const status = await navigator.permissions.query({ name: device as PermissionName })
+        return status.state
+    } catch { return null }
 }
 
 function markGranted(permission: unknown)
@@ -94,7 +108,7 @@ export function mediaHelp(r: MediaProblem): string
     switch (r.reason)
     {
         case 'system':
-            return `Your computer is blocking the ${d} for this browser. Open System Settings > Privacy & Security > ${d === 'camera' ? 'Camera' : 'Microphone'}, turn on your browser, then reopen it.`
+            return `Your computer is blocking the ${d} for this browser. On a Mac: System Settings > Privacy & Security > ${d === 'camera' ? 'Camera' : 'Microphone'}, turn on your browser, then quit and reopen it. On Windows: Settings > Privacy > ${d === 'camera' ? 'Camera' : 'Microphone'}.`
         case 'blocked':
             return `Your browser is blocking the ${d} for this site and won't ask again. Click the icon just left of the web address, set ${d === 'camera' ? 'Camera' : 'Microphone'} to Allow (or Reset permission), then tap Try again.`
         case 'notfound':
