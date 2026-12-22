@@ -225,6 +225,8 @@ export default function CallProvider({ children }: { children: ReactNode })
             watchOutgoing(call, channelId, kind, call.state.members.length)
             if (kind === 'audio') await call.camera.disable().catch(() => {})
             await call.join()
+            // The call type defaults the camera on; keep voice calls camera-free.
+            if (kind === 'audio') await call.camera.disable().catch(() => {})
         } catch (err)
         {
             console.error('[calls] start failed', err)
@@ -241,8 +243,10 @@ export default function CallProvider({ children }: { children: ReactNode })
         try
         {
             await call.get()
-            if (call.state.custom?.kind !== 'video') await call.camera.disable().catch(() => {})
+            const voice = call.state.custom?.kind !== 'video'
+            if (voice) await call.camera.disable().catch(() => {})
             await call.join()
+            if (voice) await call.camera.disable().catch(() => {})
         } catch (err)
         {
             console.error('[calls] join failed', err)

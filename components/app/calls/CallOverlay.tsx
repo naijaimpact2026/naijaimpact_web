@@ -162,6 +162,7 @@ function IncomingCallScreen()
         {
             if (!isVideo) await call.camera.disable().catch(() => {})
             await call.join()
+            if (!isVideo) await call.camera.disable().catch(() => {})
         } catch (e)
         {
             console.error('[calls] accept failed', e)

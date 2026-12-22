@@ -61,9 +61,10 @@ export async function POST(request: Request)
                     isGroup: channel.isGroup,
                     channelName: channel.name,
                 },
+                // Only override what we need: partial audio/video overrides get validated as
+                // whole sections by Stream (e.g. target_resolution) and fail. Voice calls
+                // turn the camera off on the client when joining.
                 settings_override: {
-                    audio: { default_device: 'speaker', mic_default_on: true },
-                    video: { enabled: true, camera_default_on: kind === 'video' },
                     recording: { mode: 'disabled' },
                     limits: { max_participants: MAX_CALL_PARTICIPANTS },
                     ring: {

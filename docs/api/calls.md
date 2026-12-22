@@ -62,7 +62,7 @@ What the server does:
 - It creates the call and rings every other member of the chat. This works for DMs and groups of up to 50.
 
 Call settings:
-- **Camera:** off for audio calls.
+- **Camera:** the call type defaults the camera on, so for audio calls the client must call `call.camera.disable()` before and after `join()`.
 - **Size:** at most 8 people in a call.
 - **Recording:** none.
 - **Ringing:** rings for 30 seconds.
@@ -74,6 +74,7 @@ const call = client.call(callType, callId)
 await call.get()
 if (kind === 'audio') await call.camera.disable()
 await call.join()
+if (kind === 'audio') await call.camera.disable()
 ```
 
 **Caller side rules (same as web):**
