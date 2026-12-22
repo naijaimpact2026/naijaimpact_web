@@ -121,3 +121,18 @@ export function mediaHelp(r: MediaProblem): string
             return `Could not turn on the ${d}. Please try again.`
     }
 }
+
+type DeviceManagerLike = { enable: () => Promise<void>, state: { status?: string } }
+
+/**
+ * After joining, make sure the call starts the way the user expects: mic on,
+ * and camera on for video calls. The SDK tries this itself from the call
+ * type defaults, but it can lose that race with the permission prompt.
+ */
+export async function switchOnAfterJoin(call: { microphone: DeviceManagerLike, camera: DeviceManagerLike }, video: boolean)
+{
+    if (call.microphone.state.status !== 'enabled')
+        await call.microphone.enable().catch((e) => console.warn('[calls] mic auto-on failed', e))
+    if (video && call.camera.state.status !== 'enabled')
+        await call.camera.enable().catch((e) => console.warn('[calls] camera auto-on failed', e))
+}

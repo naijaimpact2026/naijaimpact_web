@@ -15,11 +15,11 @@ import {
     useCalls as useSdkCalls,
     type StreamVideoParticipant,
 } from '@stream-io/video-react-sdk'
-import { Mic, MicOff, Phone, PhoneOff, SwitchCamera, Video, VideoOff, Volume2 } from 'lucide-react'
+import { Mic, MicOff, Phone, PhoneOff, SwitchCamera, Video, VideoOff, Volume2, VolumeX } from 'lucide-react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { playHangup, playRingback, playRingtone } from '@/lib/calls/tones'
 import { toast } from '@/components/toast'
-import { mediaHelp, requestMedia, useMediaProblem, type MediaDevice } from '@/lib/calls/devices'
+import { mediaHelp, requestMedia, switchOnAfterJoin, useMediaProblem, type MediaDevice } from '@/lib/calls/devices'
 
 /**
  * Full-screen call UI. One <StreamCall> per call the client knows about; each
@@ -162,10 +162,11 @@ function IncomingCallScreen()
         setBusy(true)
         try
         {
-            await requestMedia(isVideo ? ['microphone', 'camera'] : ['microphone'])
-                        if (!isVideo) await call.camera.disable().catch(() => {})
+            const media = await requestMedia(isVideo ? ['microphone', 'camera'] : ['microphone'])
+            if (!isVideo) await call.camera.disable().catch(() => {})
             await call.join()
             if (!isVideo) await call.camera.disable().catch(() => {})
+            if (media.ok) void switchOnAfterJoin(call, isVideo)
         } catch (e)
         {
             console.error('[calls] accept failed', e)
@@ -235,7 +236,7 @@ function OutgoingCallScreen()
                 <RoundButton onClick={cancel} label="Cancel" color="red">
                     <PhoneOff className="h-6 w-6" />
                 </RoundButton>
-                {isVideo ? <CameraButton /> : <SpeakerHint />}
+                {isVideo ? <CameraButton /> : <SpeakerButton />}
             </div>
         </Shell>
     )
@@ -324,7 +325,7 @@ function ActiveCallScreen()
 
             <div className="relative z-10 pb-10 pt-2 flex items-center justify-center gap-6 sm:gap-8">
                 <MicButton />
-                {isVideo ? <CameraButton /> : <SpeakerHint />}
+                {isVideo ? <CameraButton /> : <SpeakerButton />}
                 {isVideo && <FlipButton />}
                 <RoundButton onClick={hangUp} label="End" color="red">
                     <PhoneOff className="h-6 w-6" />
@@ -504,15 +505,21 @@ function DeviceBlockedBanner({ isVideo }: { isVideo: boolean })
     )
 }
 
-/** Browsers pick the output device themselves; this just shows audio is on speaker. */
-function SpeakerHint()
+/**
+ * Speaker on/off for the call's incoming audio. Browsers don't expose a phone's
+ * earpiece vs loudspeaker, so on the web this switches the other people's
+ * audio on and off, like muting the call on your side.
+ */
+function SpeakerButton()
 {
+    const call = useCall()
+    const { useSpeakerState } = useCallStateHooks()
+    const { volume } = useSpeakerState()
+    const off = volume === 0
+    const toggle = () => call?.speaker.setVolume(off ? 1 : 0)
     return (
-        <div className="flex flex-col items-center gap-1.5 opacity-60">
-            <div className="h-14 w-14 sm:h-16 sm:w-16 rounded-full flex items-center justify-center bg-white/10">
-                <Volume2 className="h-6 w-6" />
-            </div>
-            <span className="text-[11px] text-white/70">Speaker</span>
-        </div>
+        <RoundButton onClick={toggle} label={off ? 'Speaker off' : 'Speaker'} active={off}>
+            {off ? <VolumeX className="h-6 w-6" /> : <Volume2 className="h-6 w-6" />}
+        </RoundButton>
     )
 }

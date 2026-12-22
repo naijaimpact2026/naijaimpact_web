@@ -5,7 +5,7 @@ import { CallingState, StreamVideo, StreamVideoClient, type Call } from '@stream
 import '@stream-io/video-react-sdk/dist/css/styles.css'
 import { useChatClient } from '@/components/app/ChatProvider'
 import { toast } from '@/components/toast'
-import { requestMedia } from '@/lib/calls/devices'
+import { requestMedia, switchOnAfterJoin } from '@/lib/calls/devices'
 import CallOverlay from './CallOverlay'
 
 /**
@@ -208,7 +208,7 @@ export default function CallProvider({ children }: { children: ReactNode })
         if (activeCall) { toast.warning('You are already in a call.'); return }
 
         // Ask for mic/camera straight from the tap, before anything rings.
-        await requestMedia(kind === 'video' ? ['microphone', 'camera'] : ['microphone'])
+        const media = await requestMedia(kind === 'video' ? ['microphone', 'camera'] : ['microphone'])
         
         const res = await fetch('/api/calls', {
             method: 'POST',
@@ -231,6 +231,7 @@ export default function CallProvider({ children }: { children: ReactNode })
             await call.join()
             // The call type defaults the camera on; keep voice calls camera-free.
             if (kind === 'audio') await call.camera.disable().catch(() => {})
+            if (media.ok) void switchOnAfterJoin(call, kind === 'video')
         } catch (err)
         {
             console.error('[calls] start failed', err)
@@ -248,10 +249,11 @@ export default function CallProvider({ children }: { children: ReactNode })
         {
             await call.get()
             const voice = call.state.custom?.kind !== 'video'
-            await requestMedia(voice ? ['microphone'] : ['microphone', 'camera'])
-                        if (voice) await call.camera.disable().catch(() => {})
+            const media = await requestMedia(voice ? ['microphone'] : ['microphone', 'camera'])
+            if (voice) await call.camera.disable().catch(() => {})
             await call.join()
             if (voice) await call.camera.disable().catch(() => {})
+            if (media.ok) void switchOnAfterJoin(call, !voice)
         } catch (err)
         {
             console.error('[calls] join failed', err)
