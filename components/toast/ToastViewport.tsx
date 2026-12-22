@@ -43,7 +43,7 @@ export default function ToastViewport()
 
     return (
         <div
-            className={`fixed z-[100] left-3 right-3 sm:left-auto sm:right-6 sm:w-[380px] ${isAppShell ? 'bottom-20 lg:bottom-6' : 'bottom-4 sm:bottom-6'}`}
+            className={`fixed z-[300] left-3 right-3 sm:left-auto sm:right-6 sm:w-[380px] ${isAppShell ? 'bottom-20 lg:bottom-6' : 'bottom-4 sm:bottom-6'}`}
             style={{ paddingTop: 'env(safe-area-inset-top)' }}
             aria-live="polite"
             aria-relevant="additions"

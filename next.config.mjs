@@ -23,7 +23,8 @@ const securityHeaders = [
   },
   {
     key: 'Permissions-Policy',
-    value: 'camera=(), microphone=(), geolocation=(), browsing-topics=()',
+    // camera + microphone: our own pages only (calls, voice notes). Still off for embedded third parties.
+    value: 'camera=(self), microphone=(self), geolocation=(), browsing-topics=()',
   },
 ]
 

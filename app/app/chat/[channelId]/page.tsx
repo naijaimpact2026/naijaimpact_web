@@ -76,6 +76,7 @@ import ForwardMessageModal from '@/components/app/chat/ForwardMessageModal'
 import { CustomMessageActions } from '@/components/app/chat/ForwardMessageAction'
 import { MessageInfoProvider, useMessageInfo } from '@/components/app/chat/MessageInfoContext'
 import MessageInfoHost from '@/components/app/chat/MessageInfoModal'
+import { ChatCallButtons, JoinCallBanner } from '@/components/app/calls/CallButtons'
 import { customReactionOptions, CustomReactionSelector } from '@/components/app/chat/chat-emojis'
 import {
     getUserProfileById,
@@ -400,6 +401,9 @@ function CustomChannelHeader({
                         </p>
                     )}
                 </div>
+
+                {/* Voice / video call (Stream Video) */}
+                {channel.id && <ChatCallButtons channelId={channel.id} disabled={isBlocked} />}
 
                 {/* Search In Conversation button (Step 3) */}
                 <button
@@ -1313,6 +1317,7 @@ export default function ChannelPage()
                                         </button>
                                     </div>
                                 )}
+                                {!isBlocked && <JoinCallBanner channelId={channelId as string} />}
                                 {isSearchOpen && (
                                     <InChatSearchBar onClose={() => setIsSearchOpen(false)} />
                                 )}
