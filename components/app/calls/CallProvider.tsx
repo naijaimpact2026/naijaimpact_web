@@ -5,6 +5,7 @@ import { CallingState, StreamVideo, StreamVideoClient, type Call } from '@stream
 import '@stream-io/video-react-sdk/dist/css/styles.css'
 import { useChatClient } from '@/components/app/ChatProvider'
 import { toast } from '@/components/toast'
+import { mediaHelp, requestMedia } from '@/lib/calls/devices'
 import CallOverlay from './CallOverlay'
 
 /**
@@ -206,6 +207,10 @@ export default function CallProvider({ children }: { children: ReactNode })
         if (!client) { toast.error('Calls are not available right now.'); return }
         if (activeCall) { toast.warning('You are already in a call.'); return }
 
+        // Ask for mic/camera straight from the tap, before anything rings.
+        const media = await requestMedia(kind === 'video' ? ['microphone', 'camera'] : ['microphone'])
+        if (!media.ok) toast.error(mediaHelp(media))
+
         const res = await fetch('/api/calls', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -244,6 +249,8 @@ export default function CallProvider({ children }: { children: ReactNode })
         {
             await call.get()
             const voice = call.state.custom?.kind !== 'video'
+            const media = await requestMedia(voice ? ['microphone'] : ['microphone', 'camera'])
+            if (!media.ok) toast.error(mediaHelp(media))
             if (voice) await call.camera.disable().catch(() => {})
             await call.join()
             if (voice) await call.camera.disable().catch(() => {})

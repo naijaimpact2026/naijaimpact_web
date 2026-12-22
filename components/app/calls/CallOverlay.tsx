@@ -19,6 +19,7 @@ import { Mic, MicOff, Phone, PhoneOff, SwitchCamera, Video, VideoOff, Volume2 } 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { playHangup, playRingback, playRingtone } from '@/lib/calls/tones'
 import { toast } from '@/components/toast'
+import { mediaHelp, requestMedia, type MediaDevice } from '@/lib/calls/devices'
 
 /**
  * Full-screen call UI. One <StreamCall> per call the client knows about; each
@@ -161,6 +162,8 @@ function IncomingCallScreen()
         setBusy(true)
         try
         {
+            const media = await requestMedia(isVideo ? ['microphone', 'camera'] : ['microphone'])
+            if (!media.ok) toast.error(mediaHelp(media))
             if (!isVideo) await call.camera.disable().catch(() => {})
             await call.join()
             if (!isVideo) await call.camera.disable().catch(() => {})
@@ -368,15 +371,20 @@ function MicButton()
 {
     const call = useCall()
     const { useMicrophoneState } = useCallStateHooks()
-    const { isMute, isBrowserPermissionBlocked } = useMicrophoneState()
-    const toggle = () =>
+    const { isMute } = useMicrophoneState()
+    const [busy, setBusy] = useState(false)
+    const toggle = async () =>
     {
-        if (!call) return
-        if (isBrowserPermissionBlocked) { toast.error(blockedHelp('microphone')); return }
-        call.microphone.toggle().catch((e) => deviceError('microphone', e))
+        if (!call || busy) return
+        setBusy(true)
+        try
+        {
+            if (isMute) await turnOn(call.microphone, 'microphone')
+            else await call.microphone.disable()
+        } finally { setBusy(false) }
     }
     return (
-        <RoundButton onClick={toggle} label={isMute ? 'Unmute' : 'Mute'} active={isMute}>
+        <RoundButton onClick={() => void toggle()} label={isMute ? 'Unmute' : 'Mute'} active={isMute}>
             {isMute ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
         </RoundButton>
     )
@@ -386,18 +394,45 @@ function CameraButton()
 {
     const call = useCall()
     const { useCameraState } = useCallStateHooks()
-    const { isMute, isBrowserPermissionBlocked } = useCameraState()
-    const toggle = () =>
+    const { isMute } = useCameraState()
+    const [busy, setBusy] = useState(false)
+    const toggle = async () =>
     {
-        if (!call) return
-        if (isBrowserPermissionBlocked) { toast.error(blockedHelp('camera')); return }
-        call.camera.toggle().catch((e) => deviceError('camera', e))
+        if (!call || busy) return
+        setBusy(true)
+        try
+        {
+            if (isMute) await turnOn(call.camera, 'camera')
+            else await call.camera.disable()
+        } finally { setBusy(false) }
     }
     return (
-        <RoundButton onClick={toggle} label={isMute ? 'Camera on' : 'Camera off'} active={isMute}>
+        <RoundButton onClick={() => void toggle()} label={isMute ? 'Camera on' : 'Camera off'} active={isMute}>
             {isMute ? <VideoOff className="h-6 w-6" /> : <Video className="h-6 w-6" />}
         </RoundButton>
     )
+}
+
+/**
+ * Tap to turn a device on: the browser asks for permission right there (like a
+ * native app), and once allowed the device switches on. One retry covers the
+ * moment the SDK is still catching up with the new permission.
+ */
+async function turnOn(manager: { enable: () => Promise<void> }, device: MediaDevice)
+{
+    const media = await requestMedia([device])
+    if (!media.ok) { toast.error(mediaHelp(media)); return }
+    try { await manager.enable() }
+    catch
+    {
+        await new Promise((r) => setTimeout(r, 400))
+        try { await manager.enable() }
+        catch (e)
+        {
+            console.error(`[calls] ${device} enable failed`, e)
+            toast.error(`Could not turn on the ${device}. Please try again.`)
+        }
+    }
 }
 
 function FlipButton()
@@ -408,26 +443,6 @@ function FlipButton()
             <SwitchCamera className="h-6 w-6" />
         </RoundButton>
     )
-}
-
-function blockedHelp(device: 'microphone' | 'camera')
-{
-    return `Your browser is blocking the ${device}. Click the icon left of the web address, allow Camera and Microphone, then try again.`
-}
-
-function deviceError(device: 'microphone' | 'camera', e: unknown)
-{
-    console.error(`[calls] ${device} failed`, e)
-    const name = e && typeof e === 'object' && 'name' in e ? String((e as { name: unknown }).name) : ''
-    const msg = e instanceof Error ? e.message : ''
-    if (name === 'NotAllowedError' || name === 'SecurityError' || /not granted|permission/i.test(msg))
-        toast.error(blockedHelp(device))
-    else if (name === 'NotFoundError')
-        toast.error(`No ${device} found on this device.`)
-    else if (name === 'NotReadableError')
-        toast.error(`Your ${device} is being used by another app. Close it and try again.`)
-    else
-        toast.error(`Could not turn on the ${device}.`)
 }
 
 /** Shown when the browser has camera/mic blocked for this site, so it's not a silent failure. */
@@ -442,10 +457,10 @@ function DeviceBlockedBanner({ isVideo }: { isVideo: boolean })
     const what = micBlocked && camBlocked ? 'microphone and camera' : micBlocked ? 'microphone' : 'camera'
     return (
         <div className="relative z-10 mx-4 mt-3 rounded-xl bg-amber-500/15 border border-amber-400/30 px-4 py-3 text-sm text-amber-100">
-            <p className="font-semibold">Your {what} {micBlocked && camBlocked ? 'are' : 'is'} blocked</p>
+            <p className="font-semibold">Your {what} {micBlocked && camBlocked ? 'are' : 'is'} off</p>
             <p className="text-amber-100/80 mt-0.5">
-                The other person can&apos;t {micBlocked ? 'hear' : 'see'} you. Click the icon to the left of the web address,
-                set Camera and Microphone to Allow, then tap {micBlocked ? 'Unmute' : 'Camera on'}.
+                The other person can&apos;t {micBlocked ? 'hear' : 'see'} you. Tap {micBlocked ? 'Unmute' : 'Camera on'} and
+                choose Allow when your browser asks.
             </p>
         </div>
     )

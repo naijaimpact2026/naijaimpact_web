@@ -1,0 +1,83 @@
+'use client'
+
+import { getAudioBrowserPermission, getVideoBrowserPermission } from '@stream-io/video-react-sdk'
+
+export type MediaDevice = 'microphone' | 'camera'
+export type MediaFailure = 'blocked' | 'system' | 'notfound' | 'busy' | 'unsupported' | 'other'
+export type MediaResult = { ok: true } | { ok: false, reason: MediaFailure, device: MediaDevice }
+
+type PermissionLike = { setState?: (state: string, deniedByBrowser?: boolean) => void }
+
+/**
+ * Ask the browser for mic/camera access ourselves, like a native app would.
+ *
+ * Calling getUserMedia directly from a tap shows Chrome/Safari's permission
+ * prompt whenever the site isn't hard-blocked. The Stream SDK caches the
+ * permission state it read when the page loaded, and if that said "denied"
+ * it refuses to ask again even after the user changes their mind. So once
+ * we have access, we tell the SDK it's granted.
+ */
+export async function requestMedia(devices: MediaDevice[]): Promise<MediaResult>
+{
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia)
+        return { ok: false, reason: 'unsupported', device: devices[0] ?? 'microphone' }
+
+    const wantMic = devices.includes('microphone')
+    const wantCam = devices.includes('camera')
+    try
+    {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: wantMic, video: wantCam })
+        stream.getTracks().forEach((t) => t.stop())
+        if (wantMic) markGranted(getAudioBrowserPermission())
+        if (wantCam) markGranted(getVideoBrowserPermission())
+        return { ok: true }
+    } catch (e)
+    {
+        // Asked for both and one failed: retry each alone so one bad device
+        // doesn't cost the user the other.
+        if (wantMic && wantCam)
+        {
+            const mic = await requestMedia(['microphone'])
+            const cam = await requestMedia(['camera'])
+            return mic.ok ? cam : mic
+        }
+        return { ok: false, reason: classify(e), device: wantCam ? 'camera' : 'microphone' }
+    }
+}
+
+function markGranted(permission: unknown)
+{
+    try { (permission as PermissionLike).setState?.('granted', false) } catch { /* SDK internals moved; enable() will still try */ }
+}
+
+function classify(e: unknown): MediaFailure
+{
+    const name = e && typeof e === 'object' && 'name' in e ? String((e as { name: unknown }).name) : ''
+    const message = e instanceof Error ? e.message : ''
+    if (name === 'NotAllowedError' || name === 'SecurityError')
+        return /system/i.test(message) ? 'system' : 'blocked'
+    if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'notfound'
+    if (name === 'NotReadableError' || name === 'AbortError') return 'busy'
+    return 'other'
+}
+
+/** One clear sentence for each way getting a device can fail. */
+export function mediaHelp(r: Extract<MediaResult, { ok: false }>): string
+{
+    const d = r.device
+    switch (r.reason)
+    {
+        case 'system':
+            return `Your computer is blocking the ${d} for this browser. Open System Settings > Privacy & Security > ${d === 'camera' ? 'Camera' : 'Microphone'}, turn on your browser, then reopen it.`
+        case 'blocked':
+            return `The ${d} is blocked for this site. Click the icon left of the web address, set ${d === 'camera' ? 'Camera' : 'Microphone'} to Allow, then tap again.`
+        case 'notfound':
+            return `No ${d} found on this device.`
+        case 'busy':
+            return `Your ${d} is being used by another app. Close it and tap again.`
+        case 'unsupported':
+            return `This browser can't use the ${d}. Try Chrome or Safari.`
+        default:
+            return `Could not turn on the ${d}. Please try again.`
+    }
+}
