@@ -1,5 +1,6 @@
 'use client'
 
+import { useSyncExternalStore } from 'react'
 import { getAudioBrowserPermission, getVideoBrowserPermission } from '@stream-io/video-react-sdk'
 
 export type MediaDevice = 'microphone' | 'camera'
@@ -7,6 +8,27 @@ export type MediaFailure = 'blocked' | 'system' | 'notfound' | 'busy' | 'unsuppo
 export type MediaResult = { ok: true } | { ok: false, reason: MediaFailure, device: MediaDevice }
 
 type PermissionLike = { setState?: (state: string, deniedByBrowser?: boolean) => void }
+export type MediaProblem = Extract<MediaResult, { ok: false }>
+
+// The latest device problem, shown on the call screen itself (toasts sit
+// underneath the full-screen call UI). Kept at module level so a problem hit
+// while starting a call is still there when the call screen mounts.
+let problem: MediaProblem | null = null
+const listeners = new Set<() => void>()
+function setProblem(next: MediaProblem | null)
+{
+    problem = next
+    listeners.forEach((l) => l())
+}
+export function clearMediaProblem() { setProblem(null) }
+export function useMediaProblem(): MediaProblem | null
+{
+    return useSyncExternalStore(
+        (cb) => { listeners.add(cb); return () => { listeners.delete(cb) } },
+        () => problem,
+        () => null,
+    )
+}
 
 /**
  * Ask the browser for mic/camera access ourselves, like a native app would.
@@ -30,6 +52,7 @@ export async function requestMedia(devices: MediaDevice[]): Promise<MediaResult>
         stream.getTracks().forEach((t) => t.stop())
         if (wantMic) markGranted(getAudioBrowserPermission())
         if (wantCam) markGranted(getVideoBrowserPermission())
+        if (problem && devices.includes(problem.device)) setProblem(null)
         return { ok: true }
     } catch (e)
     {
@@ -41,7 +64,10 @@ export async function requestMedia(devices: MediaDevice[]): Promise<MediaResult>
             const cam = await requestMedia(['camera'])
             return mic.ok ? cam : mic
         }
-        return { ok: false, reason: classify(e), device: wantCam ? 'camera' : 'microphone' }
+        console.warn('[calls] getUserMedia failed', e)
+        const failed: MediaProblem = { ok: false, reason: classify(e), device: wantCam ? 'camera' : 'microphone' }
+        setProblem(failed)
+        return failed
     }
 }
 
@@ -62,7 +88,7 @@ function classify(e: unknown): MediaFailure
 }
 
 /** One clear sentence for each way getting a device can fail. */
-export function mediaHelp(r: Extract<MediaResult, { ok: false }>): string
+export function mediaHelp(r: MediaProblem): string
 {
     const d = r.device
     switch (r.reason)
@@ -70,7 +96,7 @@ export function mediaHelp(r: Extract<MediaResult, { ok: false }>): string
         case 'system':
             return `Your computer is blocking the ${d} for this browser. Open System Settings > Privacy & Security > ${d === 'camera' ? 'Camera' : 'Microphone'}, turn on your browser, then reopen it.`
         case 'blocked':
-            return `The ${d} is blocked for this site. Click the icon left of the web address, set ${d === 'camera' ? 'Camera' : 'Microphone'} to Allow, then tap again.`
+            return `Your browser is blocking the ${d} for this site and won't ask again. Click the icon just left of the web address, set ${d === 'camera' ? 'Camera' : 'Microphone'} to Allow (or Reset permission), then tap Try again.`
         case 'notfound':
             return `No ${d} found on this device.`
         case 'busy':

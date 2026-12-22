@@ -19,7 +19,7 @@ import { Mic, MicOff, Phone, PhoneOff, SwitchCamera, Video, VideoOff, Volume2 } 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { playHangup, playRingback, playRingtone } from '@/lib/calls/tones'
 import { toast } from '@/components/toast'
-import { mediaHelp, requestMedia, type MediaDevice } from '@/lib/calls/devices'
+import { mediaHelp, requestMedia, useMediaProblem, type MediaDevice } from '@/lib/calls/devices'
 
 /**
  * Full-screen call UI. One <StreamCall> per call the client knows about; each
@@ -162,9 +162,8 @@ function IncomingCallScreen()
         setBusy(true)
         try
         {
-            const media = await requestMedia(isVideo ? ['microphone', 'camera'] : ['microphone'])
-            if (!media.ok) toast.error(mediaHelp(media))
-            if (!isVideo) await call.camera.disable().catch(() => {})
+            await requestMedia(isVideo ? ['microphone', 'camera'] : ['microphone'])
+                        if (!isVideo) await call.camera.disable().catch(() => {})
             await call.join()
             if (!isVideo) await call.camera.disable().catch(() => {})
         } catch (e)
@@ -421,7 +420,7 @@ function CameraButton()
 async function turnOn(manager: { enable: () => Promise<void> }, device: MediaDevice)
 {
     const media = await requestMedia([device])
-    if (!media.ok) { toast.error(mediaHelp(media)); return }
+    if (!media.ok) return
     try { await manager.enable() }
     catch
     {
@@ -445,23 +444,62 @@ function FlipButton()
     )
 }
 
-/** Shown when the browser has camera/mic blocked for this site, so it's not a silent failure. */
+/**
+ * Shown on the call screen when the mic/camera isn't working: either a request
+ * just failed (with the exact fix and a Try again button), or the browser
+ * reports the device as blocked before we've asked.
+ */
 function DeviceBlockedBanner({ isVideo }: { isVideo: boolean })
 {
+    const call = useCall()
+    const problem = useMediaProblem()
     const { useMicrophoneState, useCameraState } = useCallStateHooks()
     const mic = useMicrophoneState()
     const cam = useCameraState()
+    const [busy, setBusy] = useState(false)
+
+    const relevant = problem && (problem.device === 'microphone' || isVideo) ? problem : null
     const micBlocked = mic.isBrowserPermissionBlocked
     const camBlocked = isVideo && cam.isBrowserPermissionBlocked
-    if (!micBlocked && !camBlocked) return null
-    const what = micBlocked && camBlocked ? 'microphone and camera' : micBlocked ? 'microphone' : 'camera'
+    if (!relevant && !micBlocked && !camBlocked) return null
+
+    const retry = async () =>
+    {
+        if (!call || busy) return
+        setBusy(true)
+        try
+        {
+            const device: MediaDevice = relevant?.device ?? (micBlocked ? 'microphone' : 'camera')
+            await turnOn(device === 'microphone' ? call.microphone : call.camera, device)
+        } finally { setBusy(false) }
+    }
+
+    const what = relevant ? relevant.device
+        : micBlocked && camBlocked ? 'microphone and camera' : micBlocked ? 'microphone' : 'camera'
     return (
-        <div className="relative z-10 mx-4 mt-3 rounded-xl bg-amber-500/15 border border-amber-400/30 px-4 py-3 text-sm text-amber-100">
-            <p className="font-semibold">Your {what} {micBlocked && camBlocked ? 'are' : 'is'} off</p>
-            <p className="text-amber-100/80 mt-0.5">
-                The other person can&apos;t {micBlocked ? 'hear' : 'see'} you. Tap {micBlocked ? 'Unmute' : 'Camera on'} and
-                choose Allow when your browser asks.
-            </p>
+        <div role="alert" className="relative z-10 mx-4 mt-3 rounded-xl bg-amber-500/15 border border-amber-400/30 px-4 py-3 text-sm text-amber-100">
+            <div className="flex items-start gap-3">
+                <div className="min-w-0 flex-1">
+                    <p className="font-semibold">
+                        {relevant ? `Can't use your ${what}` : `Your ${what} ${micBlocked && camBlocked ? 'are' : 'is'} off`}
+                    </p>
+                    <p className="text-amber-100/80 mt-0.5">
+                        {relevant
+                            ? mediaHelp(relevant)
+                            : <>The other person can&apos;t {micBlocked ? 'hear' : 'see'} you. Tap {micBlocked ? 'Unmute' : 'Camera on'} and choose Allow when your browser asks.</>}
+                    </p>
+                </div>
+                {relevant && (
+                    <button
+                        type="button"
+                        onClick={() => void retry()}
+                        disabled={busy}
+                        className="shrink-0 rounded-full bg-amber-300 px-3.5 py-1.5 text-xs font-semibold text-amber-950 hover:bg-amber-200 disabled:opacity-60"
+                    >
+                        {busy ? 'Checking…' : 'Try again'}
+                    </button>
+                )}
+            </div>
         </div>
     )
 }
